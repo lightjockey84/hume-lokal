@@ -92,3 +92,29 @@ export function aiPrompt(report, profile) {
     'Unverändert:', ...report.stable.map((s) => `- ${s}`),
   ].join('\n');
 }
+
+/**
+ * Vorsichtige Hinweise auf auffällige Werte. Blutdruck nur aus Manschettenmessungen,
+ * weil die Band-Schätzung dafür nicht taugt. Kein medizinischer Alarm.
+ */
+export function warnings(data, now = new Date()) {
+  const m = dailyMetrics(data, now);
+  const out = [];
+  const series = (map) => [...map].filter(([k]) => k > dayKey(new Date(+now - 35 * DAY))).sort(([a], [b]) => a.localeCompare(b));
+  // Die letzten beiden Nächte gegen die eigene Baseline, nur wenn die Daten aktuell sind.
+  const shift = (map) => {
+    const all = series(map);
+    if (all.length < 7 || all.at(-1)[0] < dayKey(new Date(+now - 2 * DAY))) return null;
+    return { last: all.slice(-2).map(([, v]) => v), base: median(all.slice(0, -2).map(([, v]) => v)) };
+  };
+  const hrv = shift(m.hrv), rhr = shift(m.rhr), temp = shift(m.temp);
+  if (hrv && hrv.last.every((v) => v < hrv.base * 0.75)) out.push({ text: `HRV seit zwei Nächten deutlich unter deinem Normalwert (${f(mean(hrv.last))} statt ${f(hrv.base)} ms).`, tip: 'Häufige Gründe: Infekt, Alkohol, Überlastung, Stress. Heute locker machen.' });
+  if (rhr && rhr.last.every((v) => v >= rhr.base + 7)) out.push({ text: `Ruhepuls seit zwei Nächten erhöht (${f(mean(rhr.last))} statt ${f(rhr.base)} bpm).`, tip: 'Kann auf einen Infekt oder fehlende Erholung hindeuten. Hält es an, ärztlich abklären.' });
+  if (temp && temp.last.at(-1) >= temp.base + 0.8) out.push({ text: `Hauttemperatur letzte Nacht ${f(temp.last.at(-1) - temp.base, 1)} °C über üblich.`, tip: 'Miss bei Krankheitsgefühl mit einem Fieberthermometer.' });
+  const night = nights(sleepSessions(data.sleep || [])).at(-1);
+  const spo2 = night && now - night.end < 2 * DAY ? during(data.spo2 || [], night) : [];
+  if (spo2.length >= 4 && median(spo2) < 92) out.push({ text: `Sauerstoffsättigung im Schlaf niedrig (Median ${f(median(spo2))} %).`, tip: 'Armbänder messen hier ungenau. Wiederholt es sich, ärztlich abklären.' });
+  const cuff = (data.cuff || []).at(-1);
+  if (cuff && now - cuff.time < 2 * DAY && (cuff.sys >= 180 || cuff.dia >= 110)) out.push({ urgent: true, text: `Manschettenwert sehr hoch: ${cuff.sys}/${cuff.dia} mmHg.`, tip: 'Nach 5 Minuten Ruhe erneut messen. Bleibt er so hoch, noch heute ärztlich abklären. Bei Brustschmerz, Atemnot, Sehstörung oder Lähmung sofort 112.' });
+  return out;
+}

@@ -38,3 +38,5 @@ textarea { width: 100%; font: 12px monospace; background: var(--card); color: va
 #report small { margin-top: 4px; }
 #suggestions .card, #workouts .card { margin-bottom: 8px; }
 nav button { font-size: 12px; }
+.warn { border: 1px solid #f59e0b; margin-bottom: 8px; }
+.warn.urgent { border-color: #f87171; }

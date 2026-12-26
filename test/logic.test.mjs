@@ -82,3 +82,12 @@ assert.equal(detect(calm, [], [], me).length, 0);
 assert.equal(confirmedWorkouts([{ ...habit, source: 'user' }, { ...habit, source: 'watch', sport: 'Radfahren' }])[0].sport, 'Radfahren');
 assert.equal(parseHealth('workout;2026-12-22T07:30:00+01:00;2026-12-22T07:50:00+01:00;Radfahren im Freien').workouts[0].sport, 'Radfahren');
 console.log('Sport bestanden.');
+
+const { warnings } = await import('../js/report.js');
+const nowW = new Date(2026, 11, 26, 12);
+const series = (kind, f) => Array.from({ length: 14 }, (_, i) => ({ time: new Date(2026, 11, 26 - i), kind, value: f(i) }));
+assert.equal(warnings({ health: series('rhr', () => 55) }, nowW).length, 0);
+assert.match(warnings({ health: series('rhr', (i) => (i < 2 ? 66 : 55)) }, nowW)[0].text, /Ruhepuls/);
+assert.match(warnings({ health: series('hrv', (i) => (i < 2 ? 30 : 55)) }, nowW)[0].text, /HRV/);
+assert.equal(warnings({ cuff: [{ time: nowW, sys: 185, dia: 100 }] }, nowW)[0].urgent, true);
+console.log('Warnungen bestanden.');

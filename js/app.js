@@ -9,7 +9,7 @@ import * as S from './scores.js';
 import { parseHealth, perDay, num } from './health.js';
 import * as BP from './bp.js';
 import { SPORTS, IGNORED, detect, workoutStats, confirmedWorkouts } from './activity.js';
-import { buildReport, aiPrompt, dailyMetrics } from './report.js';
+import { buildReport, aiPrompt, dailyMetrics, warnings } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 0, unit = '') => (v === null || v === undefined || Number.isNaN(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) + unit);
@@ -67,8 +67,13 @@ function renderToday() {
     card('Blutdruck*', pressure ? `${pressure.sys}/${pressure.dia}` : '–', !pressure ? 'Schätzung des Bands' : pressure.calibrated ? `Schätzung, auf Manschette abgeglichen` : `unkalibriert (${pressure.pairs}/${BP.MIN_PAIRS} Vergleiche)`) +
     card('Manschette', cuff ? `${cuff.sys}/${cuff.dia}` : '–', cuff ? date(cuff.time) : 'unter „Körper“ eintragen') +
     card('Gefäßalter*', fmt(last?.vascularAge || null), 'Wert des Bands');
+  renderWarnings();
   renderHealth();
   renderReport();
+}
+
+function renderWarnings() {
+  $('warnings').innerHTML = warnings(data).map((w) => `<div class="card warn${w.urgent ? ' urgent' : ''}"><b>${w.text}</b><small>${w.tip}</small></div>`).join('');
 }
 
 function renderHealth() {
@@ -296,7 +301,26 @@ const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const options = (selected) => [...new Set([...SPORTS, selected])].map((s) => `<option${s === selected ? ' selected' : ''}>${esc(s)}</option>`).join('');
 let suggestions = [];
 
+function renderRunning() {
+  const run = JSON.parse(localStorage.getItem('running') || 'null');
+  $('startSport').hidden = !!run;
+  $('stopSport').hidden = $('cancelSport').hidden = !run;
+  $('running').textContent = run ? `${run.sport} läuft seit ${clock(new Date(run.time))} (${Math.floor((Date.now() - run.time) / 60000)} min)` : '';
+}
+function startSport() {
+  localStorage.setItem('running', JSON.stringify({ sport: $('startType').value, time: Date.now() }));
+  renderRunning();
+}
+async function stopSport() {
+  const run = JSON.parse(localStorage.getItem('running'));
+  await store.put('workout', [{ time: new Date(run.time), end: Date.now(), sport: run.sport, source: 'user' }]);
+  localStorage.removeItem('running');
+  await refresh();
+  status('Training gespeichert. Puls erscheint nach dem nächsten Synchronisieren.');
+}
+
 function renderSport() {
+  renderRunning();
   const hr = data.hr || [], all = data.workout || [];
   const rhr = S.median(S.during(hr, S.nights(S.sleepSessions(data.sleep || [])).at(-1))) ?? 60;
   suggestions = profile.age ? detect(hr, data.steps || [], all, profile, rhr).reverse() : [];
@@ -361,6 +385,11 @@ $('sync').onclick = () => exclusive(sync);
 $('disconnect').onclick = async () => { await stopLive(); await band?.disconnect(); };
 $('liveBtn').onclick = () => exclusive(toggleLive);
 $('suggestions').onclick = (e) => exclusive(() => decide(e));
+$('startSport').onclick = startSport;
+$('stopSport').onclick = () => exclusive(stopSport);
+$('cancelSport').onclick = () => { if (confirm('Laufendes Training verwerfen?')) { localStorage.removeItem('running'); renderRunning(); } };
+setInterval(renderRunning, 15000);
+$('startType').innerHTML = options('Radfahren');
 $('addWorkout').onclick = () => exclusive(addWorkout);
 $('wSport').innerHTML = options('Radfahren');
 $('importHealth').onclick = () => exclusive(importHealth);
@@ -373,7 +402,14 @@ $('setInterval').onclick = () => exclusive(setInterval_);
 $('night').onchange = renderSleep;
 $('range').onchange = renderTrends;
 $('profileForm').onsubmit = (e) => { e.preventDefault(); saveProfile(); };
-$('backup').onclick = () => exclusive(async () => download(`hume-sicherung-${S.dayKey(new Date())}.json`, await store.exportJson(profile), 'application/json'));
+$('backup').onclick = () => exclusive(async () => {
+  const name = `hume-sicherung-${S.dayKey(new Date())}.json`;
+  const text = await store.exportJson(profile);
+  // iPhone: über „Teilen“ in Dateien/iCloud sichern; sonst normaler Download.
+  const file = new File([text], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+  else download(name, text, 'application/json');
+});
 $('csv').onclick = () => {
   const type = $('csvType').value;
   if (!data[type]?.length) return status('Dafür gibt es noch keine Daten.', true);
@@ -401,7 +437,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 6 · bereit');
+else status('Version 7 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);
