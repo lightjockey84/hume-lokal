@@ -1,7 +1,8 @@
 // Bericht: erst rechnen, was sich wirklich geändert hat, dann nur das erwähnen.
 import { dayKey, mean, median, during, nights, sleepSessions } from './scores.js';
 import { healthSleepBlocks, perDay } from './health.js';
-import { confirmedWorkouts } from './activity.js';
+import { confirmedWorkouts, workoutStats } from './activity.js';
+import { bodyComposition } from './body.js';
 
 const DAY = 86400000;
 const f = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -22,6 +23,7 @@ export function dailyMetrics(data, now = new Date()) {
   const night = pick(band, watch);
   const bandSteps = new Map((data.totals || []).filter((t) => t.steps > 0).map((t) => [dayKey(t.time), t.steps]));
   return {
+    night,
     sleep: fromNights(night, (n) => n.asleep / 60),
     bedtime: fromNights(night, (n) => bed(n.start)),
     rhr: pick(fromNights(band, (n) => median(during(data.hr || [], n))), perDay(health, 'rhr')),
@@ -128,4 +130,43 @@ export function warnings(data, now = new Date()) {
   const cuff = (data.cuff || []).at(-1);
   if (cuff && now - cuff.time < 2 * DAY && (cuff.sys >= 180 || cuff.dia >= 110)) out.push({ urgent: true, text: `Manschettenwert sehr hoch: ${cuff.sys}/${cuff.dia} mmHg.`, tip: 'Nach 5 Minuten Ruhe erneut messen. Bleibt er so hoch, noch heute ärztlich abklären. Bei Brustschmerz, Atemnot, Sehstörung oder Lähmung sofort 112.' });
   return out;
+}
+
+/** Tageswerte der letzten 30 Tage als Tabelle zum Einfügen in einen Claude-Chat. Ohne Namen. */
+export function claudeExport(data, profile, now = new Date()) {
+  const m = dailyMetrics(data, now);
+  const num = (v, d = 0) => (v === undefined || v === null ? '' : f(v, d));
+  const time = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const onDay = (list, key, field = 'time') => (list || []).filter((r) => dayKey(r[field]) === key);
+  const workouts = confirmedWorkouts(data.workout || []);
+  const columns = ['Datum', 'Schlaf h', 'tief min', 'REM min', 'wach min', 'eingeschlafen', 'Ruhepuls', 'HRV ms', 'SpO2 Nacht %', 'Hauttemp C', 'Stress', 'Schritte', 'Gewicht kg', 'Körperfett %', 'Blutdruck Manschette', 'Sport'];
+  const rows = [];
+  for (let i = 29; i >= 0; i--) {
+    const day = dayKey(new Date(+now - i * DAY));
+    const night = m.night.get(day);
+    const spo2 = night ? during(data.spo2 || [], night) : [];
+    const stress = onDay(data.hrv, day).map((r) => r.stress).filter((v) => v > 0);
+    const body = profile.height && profile.age ? onDay(data.body, day).map((b) => bodyComposition(b, profile)).filter((c) => c.fat !== undefined).at(-1) : null;
+    const values = [
+      num(m.sleep.get(day), 1), num(night?.deep), num(night?.rem), num(night?.awake), night ? time(night.start) : '',
+      num(m.rhr.get(day)), num(m.hrv.get(day)), spo2.length ? num(median(spo2)) : '', num(m.temp.get(day), 1),
+      stress.length ? num(mean(stress)) : '', num(m.steps.get(day)), num(m.weight.get(day), 1), num(body?.fat, 1),
+      onDay(data.cuff, day).map((c) => `${c.sys}/${c.dia}`).join(', '),
+      onDay(workouts, day).map((w) => {
+        const s = workoutStats(w, data.hr || []);
+        return `${w.sport} ${s.minutes} min${s.avg ? ` (Puls ${f(s.avg)})` : ''}`;
+      }).join(', '),
+    ];
+    if (values.some(Boolean)) rows.push([day, ...values].join(';'));
+  }
+  if (!rows.length) return null;
+  return [
+    'Hier sind meine Gesundheitsdaten der letzten 30 Tage. Bitte werte sie aus: Trends, Auffälligkeiten, mögliche Zusammenhänge (als Vermutung gekennzeichnet) und höchstens zwei Tipps.',
+    'Erfinde nichts und sag offen, wenn die Datenmenge für eine Aussage nicht reicht.',
+    `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}, ${profile.height ?? '?'} cm. Ziele: ${f(profile.sleepGoal, 1)} h Schlaf, ${f(profile.stepGoal)} Schritte.`,
+    'Hinweise: Armband-Werte sind Schätzungen. Blutdruck steht nur drin, wenn mit der Manschette gemessen. Datum = Aufwachtag. Leeres Feld = nicht erfasst. Der heutige Tag ist noch unvollständig.',
+    '',
+    columns.join(';'),
+    ...rows,
+  ].join('\n');
 }

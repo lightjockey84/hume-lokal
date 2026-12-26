@@ -9,7 +9,7 @@ import * as S from './scores.js';
 import { parseHealth, perDay, num } from './health.js';
 import * as BP from './bp.js';
 import { SPORTS, IGNORED, detect, workoutStats, confirmedWorkouts } from './activity.js';
-import { buildReport, aiPrompt, dailyMetrics, warnings } from './report.js';
+import { buildReport, aiPrompt, dailyMetrics, warnings, claudeExport } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 0, unit = '') => (v === null || v === undefined || Number.isNaN(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) + unit);
@@ -359,6 +359,14 @@ async function addWorkout() {
   status('Training gespeichert.');
 }
 
+async function copyClaude() {
+  const text = claudeExport(data, profile);
+  if (!text) throw new Error('Noch keine Daten zum Kopieren.');
+  await navigator.clipboard.writeText(text);
+  status('Für Claude kopiert. Jetzt in deinem Claude-Chat einfügen.');
+  scrollTo(0, 0);
+}
+
 // ---------- Profil & Daten ----------
 
 function fillProfile() {
@@ -397,6 +405,7 @@ $('addWorkout').onclick = () => exclusive(addWorkout);
 $('wSport').innerHTML = options('Radfahren');
 $('importHealth').onclick = () => exclusive(importHealth);
 $('addCuff').onclick = () => exclusive(addCuff);
+$('copyClaude').onclick = () => exclusive(copyClaude);
 $('copyPrompt').onclick = () => exclusive(copyPrompt);
 $('weigh').onclick = () => exclusive(weighPod);
 $('addWeight').onclick = () => exclusive(addWeight);
@@ -440,7 +449,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 11 · bereit');
+else status('Version 12 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

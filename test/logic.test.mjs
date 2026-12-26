@@ -102,3 +102,12 @@ const { cmdMeasure } = await import('../js/protocol.js');
 assert.deepEqual([...cmdMeasure(2)].slice(0, 3), [0x28, 2, 1]);
 assert.deepEqual([...cmdMeasure(3, false)].slice(0, 3), [0x28, 3, 0]);
 console.log('Live-Befehl bestanden.');
+
+const { claudeExport } = await import('../js/report.js');
+assert.equal(claudeExport({}, { sleepGoal: 8, stepGoal: 10000 }, nowW), null);
+const table = claudeExport({ health: series('rhr', () => 55), cuff: [{ time: nowW, sys: 118, dia: 76 }] }, { age: 40, sex: 'm', height: 180, sleepGoal: 8, stepGoal: 10000 }, nowW).split('\n');
+const header = table.findIndex((l) => l.startsWith('Datum;'));
+assert.equal(table.length - header - 1, 14);
+assert.equal(table.at(-1).split(';').length, table[header].split(';').length);
+assert.match(table.at(-1), /^2026-12-26;.*;55;.*118\/76/);
+console.log('Claude-Export bestanden.');
