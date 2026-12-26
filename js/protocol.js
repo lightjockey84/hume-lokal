@@ -13,9 +13,10 @@
 // byte[1] === 0xFF means the firmware rejected the command.
 
 export const GATT = {
-  SERVICE: 0xfff0,
-  WRITE: 0xfff6,
-  NOTIFY: 0xfff7,
+  // Ausgeschrieben: Bluefy (iOS) versteht die Zahlen-Kurzform nicht.
+  SERVICE: '0000fff0-0000-1000-8000-00805f9b34fb',
+  WRITE: '0000fff6-0000-1000-8000-00805f9b34fb',
+  NOTIFY: '0000fff7-0000-1000-8000-00805f9b34fb',
 };
 
 // Opcodes from humeBandJ2208/constant/DeviceConst.java

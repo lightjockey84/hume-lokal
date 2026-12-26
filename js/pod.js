@@ -1,6 +1,8 @@
 // Hume Body Pod ("Body Pod 2", Lefu) über Web Bluetooth.
 // Protokoll nach openScale, BodyPod2Handler.kt (GPL-3.0).
-const SERVICE = 0xfff0, CH_PROFILE = 0xfff1, CH_FALLBACK = 0xfff2, CH_DATA = 0xfff4;
+// Ausgeschrieben: Bluefy (iOS) versteht die Zahlen-Kurzform nicht.
+const uuid = (short) => `0000${short}-0000-1000-8000-00805f9b34fb`;
+const SERVICE = uuid('fff0'), CH_PROFILE = uuid('fff1'), CH_FALLBACK = uuid('fff2'), CH_DATA = uuid('fff4');
 export const SEGMENTS = ['Rechter Arm', 'Linker Arm', 'Rumpf', 'Rechtes Bein', 'Linkes Bein'];
 
 const xor = (b, from, to) => { let r = 0; for (let i = from; i < to; i++) r ^= b[i]; return r; };
