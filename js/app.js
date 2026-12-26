@@ -450,7 +450,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 15 · bereit');
+else status('Version 16 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

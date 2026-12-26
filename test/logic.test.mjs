@@ -122,3 +122,9 @@ const mixed = { steps: [{ time: at20(9), steps: 500 }, { time: at20(10), steps: 
 assert.equal(stepsPerDay(mixed).get('2026-12-20'), 1000);
 assert.equal(stepsPerDay({ totals: mixed.totals, health: [phone(0, 700)] }).get('2026-12-20'), 700);
 console.log('Schritte-Quellen bestanden.');
+
+const phoneOnly = Array.from({ length: 30 }, (_, i) => ({ time: new Date(2026, 11, 26 - i), kind: 'stepsH', value: 7000 }));
+const bandDays = Array.from({ length: 7 }, (_, i) => ({ time: new Date(2026, 11, 25 - i), steps: 11000 }));
+const r2 = buildReport({ health: phoneOnly, totals: bandDays }, { age: 40 }, nowW);
+assert.ok(![...r2.changes.map((c) => c.text), ...r2.stable].some((t) => t.startsWith('Schritte')));
+console.log('Schrittvergleich bestanden.');

@@ -60,7 +60,9 @@ export function buildReport(data, profile, now = new Date()) {
   compare('Schlafdauer', m.sleep, { unit: ' h', digits: 1, threshold: 0.4, up: 'Du schläfst länger als zuvor. Behalte bei, was du geändert hast.', down: 'Du schläfst weniger. Versuche diese Woche, 30 Minuten früher ins Bett zu gehen.' });
   compare('Ruhepuls', m.rhr, { unit: ' bpm', threshold: 3, up: 'Ein höherer Ruhepuls passt zu wenig Erholung, Alkohol, spätem Essen, Stress oder einem beginnenden Infekt.', down: 'Ein sinkender Ruhepuls ist meist ein Zeichen für bessere Ausdauer oder Erholung.' });
   compare('HRV', m.hrv, { unit: ' ms', threshold: 5, up: 'Deine HRV ist gestiegen, das spricht für gute Erholung.', down: 'Deine HRV ist gesunken. Plane lockere Tage ein und achte auf Schlaf und Alkohol.' });
-  compare('Schritte pro Tag', m.steps, { unit: '', threshold: 1000, shift: false, up: 'Du bewegst dich mehr als zuvor.', down: 'Du bewegst dich weniger. Ein Spaziergang von 15 Minuten bringt rund 1.500 Schritte.' });
+  // Tage vor den ersten Banddaten kennen nur das iPhone und würden „mehr Bewegung“ vortäuschen.
+  const firstBand = (data.totals || []).filter((t) => t.steps > 0).map((t) => dayKey(t.time)).sort()[0] ?? '';
+  compare('Schritte pro Tag', new Map([...m.steps].filter(([k]) => k >= firstBand)), { unit: '', threshold: 1000, shift: false, up: 'Du bewegst dich mehr als zuvor.', down: 'Du bewegst dich weniger. Ein Spaziergang von 15 Minuten bringt rund 1.500 Schritte.' });
   compare('Gewicht', m.weight, { unit: ' kg', digits: 1, threshold: 0.8, up: 'Gewicht gestiegen. Einzelne Tage schwanken durch Wasser, entscheidend ist der Trend.', down: 'Gewicht gesunken.' });
   compare('Hauttemperatur', m.temp, { unit: ' °C', digits: 1, threshold: 0.4, up: 'Nachts wärmer als üblich: möglich sind Raumtemperatur, Alkohol oder ein Infekt.', down: 'Nachts kühler als üblich.' });
 
