@@ -19,6 +19,9 @@ Für jede Zeile der Tabelle diesen Block bauen:
 | Blutdruck systolisch | – | `sys;Startdatum;Wert` |
 | Blutdruck diastolisch | – | `dia;Startdatum;Wert` |
 | Schlaf (letzte 14 Tage) | – | `sleep;Startdatum;Enddatum;Wert` |
+| Trainings | – | `workout;Startdatum;Enddatum;Trainingsart` |
+
+Die Trainings-Zeile ist noch nicht am iPhone geprüft. Je nach iOS heißt die Aktion „Trainings suchen“.
 
 Nach jedem „Wiederholen“ die Ergebnisse mit **Zu Variable hinzufügen** (Variable `Export`) sammeln.
 Am Ende: **Text kombinieren** (Export, neue Zeilen) → **In die Zwischenablage kopieren**.

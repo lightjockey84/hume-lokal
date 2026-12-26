@@ -31,7 +31,7 @@ async function rows() {
 
 export async function all() {
   const out = {};
-  for (const { type, rec } of await rows()) (out[type] ??= []).push({ ...rec, time: new Date(rec.time) });
+  for (const { type, rec } of await rows()) (out[type] ??= []).push({ ...rec, time: new Date(rec.time), ...(rec.end && { end: new Date(rec.end) }) });
   return out; // wegen des Schlüssels [type, t] bereits zeitlich sortiert
 }
 

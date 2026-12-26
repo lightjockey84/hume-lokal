@@ -8,6 +8,7 @@ import { bodyComposition } from './body.js';
 import * as S from './scores.js';
 import { parseHealth, perDay, num } from './health.js';
 import * as BP from './bp.js';
+import { SPORTS, IGNORED, detect, workoutStats, confirmedWorkouts } from './activity.js';
 import { buildReport, aiPrompt, dailyMetrics } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -137,7 +138,7 @@ function renderBody() {
   lineChart($('cFat'), pts('fat'), { unit: '%', color: '#f59e0b' });
 }
 
-const VIEWS = { heute: renderToday, schlaf: renderSleep, verlauf: renderTrends, koerper: renderBody, live: () => lineChart($('cLive'), live, { unit: 'bpm' }), mehr: () => {} };
+const VIEWS = { heute: renderToday, schlaf: renderSleep, verlauf: renderTrends, koerper: renderBody, sport: renderSport, live: () => lineChart($('cLive'), live, { unit: 'bpm' }), mehr: () => {} };
 
 function show(name) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== `view-${name}`;
@@ -257,13 +258,14 @@ async function addWeight() {
 async function importHealth() {
   const text = $('healthText').value.trim() || (await navigator.clipboard.readText());
   const h = parseHealth(text);
-  const count = h.values.length + h.sleep.length + h.cuff.length;
+  const count = h.values.length + h.sleep.length + h.cuff.length + h.workouts.length;
   if (!count) throw new Error('Keine Apple-Health-Daten erkannt. Erst den Kurzbefehl ausführen oder den Text ins Feld einfügen.');
   // Mehrere Arten können denselben Zeitstempel haben: Zeit je Art um Millisekunden versetzen.
   const offset = { steps: 1, rhr: 2, hrv: 3, weight: 4 };
   await store.put('health', h.values.map((v) => ({ ...v, time: new Date(+v.time + offset[v.kind]) })));
   await store.put('healthSleep', h.sleep.map((v) => ({ ...v, end: +v.end })));
   await store.put('cuff', h.cuff);
+  await store.put('workout', h.workouts.map((v) => ({ ...v, time: new Date(+v.time + 5), end: +v.end })));
   $('healthText').value = '';
   await refresh();
   status(`${count} Einträge aus Apple Health übernommen${h.skipped ? `, ${h.skipped} Zeilen nicht lesbar` : ''}.`, h.skipped > 0);
@@ -281,6 +283,48 @@ async function addCuff() {
 async function copyPrompt() {
   await navigator.clipboard.writeText(aiPrompt(buildReport(data, profile), profile));
   status('Kopiert. Jetzt den Kurzbefehl „KI-Bericht“ starten.');
+}
+
+// ---------- Sport ----------
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const options = (selected) => [...new Set([...SPORTS, selected])].map((s) => `<option${s === selected ? ' selected' : ''}>${esc(s)}</option>`).join('');
+let suggestions = [];
+
+function renderSport() {
+  const hr = data.hr || [], all = data.workout || [];
+  const rhr = S.median(S.during(hr, S.nights(S.sleepSessions(data.sleep || [])).at(-1))) ?? 60;
+  suggestions = profile.age ? detect(hr, data.steps || [], all, profile, rhr).reverse() : [];
+  const when = (w) => `${date(w.time)} ${clock(w.time)} – ${clock(w.end)}`;
+  $('suggestions').innerHTML = !profile.age ? '<p>Trage unter „Mehr“ dein Alter ein.</p>' : suggestions.length
+    ? suggestions.map((w, i) => `<div class="card"><span>${when(w)} · Ø ${fmt(workoutStats(w, hr).avg)} bpm${w.learned ? ' · aus deiner Gewohnheit' : ''}</span>
+        <div class="row"><select aria-label="Sportart" id="s_${i}">${options(w.sport)}</select><button data-ok="${i}">Bestätigen</button><button class="ghost" data-no="${i}">Kein Sport</button></div></div>`).join('')
+    : '<p class="note">Keine neuen Vorschläge.</p>';
+  const done = confirmedWorkouts(all).reverse();
+  const week = done.filter((w) => Date.now() - w.time < 7 * 86400000);
+  $('sportStats').innerHTML = card('Sport in 7 Tagen', fmt(week.reduce((s, w) => s + workoutStats(w, hr).minutes, 0), 0, ' min'), `${week.length} Einheiten`);
+  $('workouts').innerHTML = done.slice(0, 50).map((w) => {
+    const x = workoutStats(w, hr);
+    const load = profile.age && x.samples.length ? ` · Belastung ${fmt(S.strain(x.samples, profile, rhr), 1)}` : '';
+    return `<div class="card"><b>${esc(w.sport)}</b><span>${when(w)} · ${x.minutes} min${x.avg ? ` · Ø ${fmt(x.avg)} / max ${x.max} bpm` : ''}${load}</span></div>`;
+  }).join('') || '<p class="note">Noch keine Trainings.</p>';
+}
+
+async function decide(e) {
+  const { ok, no } = e.target.dataset;
+  const w = suggestions[ok ?? no];
+  if (!w) return;
+  await store.put('workout', [{ time: w.time, end: +w.end, sport: no !== undefined ? IGNORED : $(`s_${ok}`).value, source: 'user' }]);
+  await refresh();
+}
+
+async function addWorkout() {
+  const time = new Date($('wStart').value), minutes = num($('wMinutes').value);
+  if (Number.isNaN(+time) || !(minutes >= 1 && minutes <= 1440)) throw new Error('Bitte Beginn und Dauer in Minuten angeben.');
+  await store.put('workout', [{ time, end: +time + minutes * 60000, sport: $('wSport').value, source: 'user' }]);
+  $('wMinutes').value = '';
+  await refresh();
+  status('Training gespeichert.');
 }
 
 // ---------- Profil & Daten ----------
@@ -311,6 +355,9 @@ for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(
 $('sync').onclick = () => exclusive(sync);
 $('disconnect').onclick = async () => { await stopLive(); await band?.disconnect(); };
 $('liveBtn').onclick = () => exclusive(toggleLive);
+$('suggestions').onclick = (e) => exclusive(() => decide(e));
+$('addWorkout').onclick = () => exclusive(addWorkout);
+$('wSport').innerHTML = options('Radfahren');
 $('importHealth').onclick = () => exclusive(importHealth);
 $('addCuff').onclick = () => exclusive(addCuff);
 $('copyPrompt').onclick = () => exclusive(copyPrompt);

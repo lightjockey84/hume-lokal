@@ -1,6 +1,7 @@
 // Bericht: erst rechnen, was sich wirklich geändert hat, dann nur das erwähnen.
 import { dayKey, mean, median, during, nights, sleepSessions } from './scores.js';
 import { healthSleepBlocks, perDay } from './health.js';
+import { confirmedWorkouts } from './activity.js';
 
 const DAY = 86400000;
 const f = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -62,6 +63,13 @@ export function buildReport(data, profile, now = new Date()) {
   if (last7.length >= 4) {
     const spread = Math.sqrt(mean(last7.map((v) => (v - mean(last7)) ** 2)));
     if (spread > 45) out.changes.push({ text: `Deine Einschlafzeit schwankt um etwa ${f(spread)} Minuten.`, tip: 'Eine feste Bettzeit, auch am Wochenende, verbessert den Schlaf oft spürbar.' });
+  }
+  const sport = confirmedWorkouts(data.workout || []).filter((w) => now - w.time <= 7 * DAY && w.time <= now);
+  if (sport.length) {
+    const minutes = sport.reduce((s, w) => s + (w.end - w.time) / 60000, 0);
+    const line = `Sport: ${f(minutes)} Minuten in ${sport.length} Einheiten`;
+    if (minutes < 150) out.changes.push({ text: line, tip: 'Empfohlen sind mindestens 150 Minuten moderate Bewegung pro Woche (WHO). Regelmäßige Radwege zählen mit.' });
+    else out.stable.push(line);
   }
   const cuff = (data.cuff || []).filter((c) => now - c.time <= 30 * DAY);
   if (cuff.length >= 3) {

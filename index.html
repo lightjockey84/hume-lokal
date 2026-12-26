@@ -49,6 +49,22 @@
     <h2>Schritte pro Tag</h2><canvas id="cSteps"></canvas>
   </section>
 
+  <section id="view-sport" hidden>
+    <div id="sportStats" class="grid"></div>
+    <h2>Erkannt – stimmt das?</h2>
+    <div id="suggestions"></div>
+    <p class="note">Erkannt wird aus dem Puls des Bands. Für kurze Wege unter „Mehr“ das Puls-Intervall auf 2 Minuten stellen (kostet Akku).</p>
+    <h2>Trainings</h2>
+    <div id="workouts"></div>
+    <h2>Selbst eintragen</h2>
+    <div class="row">
+      <select id="wSport" aria-label="Sportart"></select>
+      <input id="wStart" type="datetime-local" aria-label="Beginn">
+      <input id="wMinutes" inputmode="numeric" placeholder="Minuten">
+      <button id="addWorkout" class="ghost">Speichern</button>
+    </div>
+  </section>
+
   <section id="view-koerper" hidden>
     <div class="row">
       <button id="weigh">Mit dem Pod messen</button>
@@ -110,6 +126,7 @@
 <nav>
   <button data-view="heute" class="active">Heute</button>
   <button data-view="schlaf">Schlaf</button>
+  <button data-view="sport">Sport</button>
   <button data-view="verlauf">Verlauf</button>
   <button data-view="koerper">Körper</button>
   <button data-view="live">Live</button>

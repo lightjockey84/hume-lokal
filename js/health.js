@@ -1,6 +1,7 @@
 // Liest den Text, den der Kurzbefehl aus Apple Health in die Zwischenablage legt.
 // Zeilenformat:  art;Start;Wert            (steps, rhr, hrv, sys, dia, weight)
 //                sleep;Start;Ende;Phase
+//                workout;Start;Ende;Sportart
 import { dayKey } from './scores.js';
 
 const KINDS = ['steps', 'rhr', 'hrv', 'sys', 'dia', 'weight'];
@@ -19,12 +20,25 @@ const stageOf = (s) => {
   return 'light'; // Kern / Core / Schlafend
 };
 
+/** Apple-Health-Namen (deutsch/englisch) auf die Sportarten der App abbilden. */
+function sportName(raw = '') {
+  const v = raw.toLowerCase();
+  const map = [[/rad|cycl|bik/, 'Radfahren'], [/wander|hik/, 'Wandern'], [/geh|walk|spazier/, 'Gehen'], [/lauf|run/, 'Laufen'], [/schwimm|swim/, 'Schwimmen'], [/kraft|strength/, 'Krafttraining'], [/yoga/, 'Yoga']];
+  return map.find(([re]) => re.test(v))?.[1] ?? (raw || 'Sonstiges');
+}
+
 export function parseHealth(text) {
-  const out = { values: [], sleep: [], cuff: [], skipped: 0 };
+  const out = { values: [], sleep: [], cuff: [], workouts: [], skipped: 0 };
   const bp = new Map();
   for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
     const [kind, a, b, c] = line.split(';').map((x) => x.trim());
     const time = new Date(a);
+    if (kind === 'workout') {
+      const end = new Date(b);
+      if (Number.isNaN(+time) || !(end > time)) out.skipped++;
+      else out.workouts.push({ time, end, sport: sportName(c), source: 'watch' });
+      continue;
+    }
     if (kind === 'sleep') {
       const end = new Date(b), stage = c && stageOf(c);
       if (Number.isNaN(+time) || !(end > time)) out.skipped++;

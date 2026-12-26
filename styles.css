@@ -36,3 +36,5 @@ header div { display: flex; gap: 6px; }
 textarea { width: 100%; font: 12px monospace; background: var(--card); color: var(--text); border: 1px solid #2a3752; border-radius: 10px; }
 #report .card { margin-bottom: 8px; }
 #report small { margin-top: 4px; }
+#suggestions .card, #workouts .card { margin-bottom: 8px; }
+nav button { font-size: 12px; }
