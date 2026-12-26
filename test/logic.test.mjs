@@ -60,7 +60,7 @@ assert.equal(calibration(cuffs.slice(0, 2), band).offset, null);
 assert.deepEqual(calibration(cuffs, band).offset, { sys: -20, dia: -12 });
 assert.equal(estimate(cuffs, band).sys, 118);
 const now = new Date(2026, 11, 26, 12);
-const health = Array.from({ length: 30 }, (_, i) => ({ time: new Date(2026, 11, 25 - i, 0), kind: 'steps', value: i < 7 ? 5000 : 9000 }));
+const health = Array.from({ length: 30 }, (_, i) => ({ time: new Date(2026, 11, 25 - i, 0), kind: 'stepsH', value: i < 7 ? 5000 : 9000 }));
 const rep = buildReport({ health }, { age: 35, sex: 'm' }, now);
 assert.match(rep.changes[0].text, /Schritte pro Tag: 5\.000 \(davor 9\.000\)/);
 assert.match(aiPrompt(rep, { age: 35, sex: 'm' }), /Schritte/);
