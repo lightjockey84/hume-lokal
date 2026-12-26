@@ -1,0 +1,86 @@
+// Bericht: erst rechnen, was sich wirklich geändert hat, dann nur das erwähnen.
+import { dayKey, mean, median, during, nights, sleepSessions } from './scores.js';
+import { healthSleepBlocks, perDay } from './health.js';
+
+const DAY = 86400000;
+const f = (v, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/** Tageswerte je Größe als Map(Tag → Wert); je Größe die Quelle mit mehr Tagen. */
+export function dailyMetrics(data, now = new Date()) {
+  const health = data.health || [];
+  const bandNights = nights(sleepSessions(data.sleep || []));
+  const healthNights = nights(sleepSessions(healthSleepBlocks(data.healthSleep || [])));
+  const byWakeDay = (list) => new Map(list.map((n) => [dayKey(n.end), n]));
+  const bed = (d) => (d.getHours() * 60 + d.getMinutes() + 720) % 1440;
+  const fromNights = (map, fn) => new Map([...map].map(([k, n]) => [k, fn(n)]).filter(([, v]) => v !== null));
+  const band = byWakeDay(bandNights), watch = byWakeDay(healthNights);
+  // Je Größe nur EINE Quelle: Geräte messen verschieden, Mischen täuscht Veränderungen vor.
+  const since = dayKey(new Date(+now - 35 * DAY));
+  const recent = (map) => [...map.keys()].filter((k) => k >= since).length;
+  const pick = (a, b) => (recent(a) >= recent(b) ? a : b);
+  const night = pick(band, watch);
+  const bandSteps = new Map((data.totals || []).filter((t) => t.steps > 0).map((t) => [dayKey(t.time), t.steps]));
+  return {
+    sleep: fromNights(night, (n) => n.asleep / 60),
+    bedtime: fromNights(night, (n) => bed(n.start)),
+    rhr: pick(fromNights(band, (n) => median(during(data.hr || [], n))), perDay(health, 'rhr')),
+    hrv: pick(fromNights(band, (n) => mean(during(data.hrv || [], n, 'hrv'))), perDay(health, 'hrv')),
+    steps: pick(bandSteps, perDay(health, 'steps')),
+    temp: fromNights(band, (n) => median(during(data.temp || [], n))),
+    // Waagen: beide Quellen zusammen, der Pod gewinnt am selben Tag.
+    weight: new Map([perDay(health, 'weight'), new Map((data.body || []).map((b) => [dayKey(b.time), b.weight]))].flatMap((m) => [...m])),
+  };
+}
+
+function split(map, now) {
+  const key = (n) => dayKey(new Date(+now - n * DAY));
+  const get = (from, to) => Array.from({ length: to - from }, (_, i) => map.get(key(from + i))).filter((v) => v !== undefined);
+  // Index 0 ist heute und bleibt außen vor; Aufrufer verschieben `now` für Nachtwerte.
+  return { cur: get(1, 8), prev: get(8, 36) };
+}
+
+export function buildReport(data, profile, now = new Date()) {
+  const m = dailyMetrics(data, now);
+  const out = { changes: [], stable: [], missing: [] };
+  const compare = (label, map, { unit, digits = 0, threshold, up, down, shift = true }) => {
+    // Nachtwerte gehören zum Aufwachtag, heute zählt also mit.
+    const { cur, prev } = split(map, shift ? new Date(+now + DAY) : now);
+    if (cur.length < 3 || prev.length < 3) return out.missing.push(label);
+    const a = mean(cur), b = mean(prev), d = a - b;
+    const line = `${label}: ${f(a, digits)}${unit} (davor ${f(b, digits)}${unit})`;
+    if (Math.abs(d) < threshold) return out.stable.push(line);
+    out.changes.push({ text: line, tip: d > 0 ? up : down });
+  };
+  compare('Schlafdauer', m.sleep, { unit: ' h', digits: 1, threshold: 0.4, up: 'Du schläfst länger als zuvor. Behalte bei, was du geändert hast.', down: 'Du schläfst weniger. Versuche diese Woche, 30 Minuten früher ins Bett zu gehen.' });
+  compare('Ruhepuls', m.rhr, { unit: ' bpm', threshold: 3, up: 'Ein höherer Ruhepuls passt zu wenig Erholung, Alkohol, spätem Essen, Stress oder einem beginnenden Infekt.', down: 'Ein sinkender Ruhepuls ist meist ein Zeichen für bessere Ausdauer oder Erholung.' });
+  compare('HRV', m.hrv, { unit: ' ms', threshold: 5, up: 'Deine HRV ist gestiegen, das spricht für gute Erholung.', down: 'Deine HRV ist gesunken. Plane lockere Tage ein und achte auf Schlaf und Alkohol.' });
+  compare('Schritte pro Tag', m.steps, { unit: '', threshold: 1000, shift: false, up: 'Du bewegst dich mehr als zuvor.', down: 'Du bewegst dich weniger. Ein Spaziergang von 15 Minuten bringt rund 1.500 Schritte.' });
+  compare('Gewicht', m.weight, { unit: ' kg', digits: 1, threshold: 0.8, up: 'Gewicht gestiegen. Einzelne Tage schwanken durch Wasser, entscheidend ist der Trend.', down: 'Gewicht gesunken.' });
+  compare('Hauttemperatur', m.temp, { unit: ' °C', digits: 1, threshold: 0.4, up: 'Nachts wärmer als üblich: möglich sind Raumtemperatur, Alkohol oder ein Infekt.', down: 'Nachts kühler als üblich.' });
+
+  const last7 = split(m.bedtime, new Date(+now + DAY)).cur;
+  if (last7.length >= 4) {
+    const spread = Math.sqrt(mean(last7.map((v) => (v - mean(last7)) ** 2)));
+    if (spread > 45) out.changes.push({ text: `Deine Einschlafzeit schwankt um etwa ${f(spread)} Minuten.`, tip: 'Eine feste Bettzeit, auch am Wochenende, verbessert den Schlaf oft spürbar.' });
+  }
+  const cuff = (data.cuff || []).filter((c) => now - c.time <= 30 * DAY);
+  if (cuff.length >= 3) {
+    const sys = median(cuff.map((c) => c.sys)), dia = median(cuff.map((c) => c.dia));
+    const line = `Blutdruck (Manschette, 30 Tage): ${f(sys)}/${f(dia)} mmHg`;
+    if (sys >= 135 || dia >= 85) out.changes.push({ text: line, tip: 'Das liegt über der üblichen Grenze für Heimmessungen (135/85). Besprich das mit deiner Ärztin oder deinem Arzt.' });
+    else out.stable.push(line);
+  }
+  return out;
+}
+
+/** Auftrag für das Sprachmodell; enthält nur Zusammenfassungen, keinen Namen. */
+export function aiPrompt(report, profile) {
+  return [
+    'Du bist ein nüchterner Gesundheits-Coach. Schreibe auf Deutsch höchstens 150 Wörter.',
+    'Nutze nur die Zahlen unten, erfinde nichts, stelle keine Diagnosen. Erkläre, was zusammenhängen könnte (als Vermutung kennzeichnen), und nenne höchstens zwei konkrete Tipps für diese Woche.',
+    'Wenn sich nichts geändert hat, sag das in einem Satz.',
+    `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}. Vergleich: letzte 7 Tage gegen die 4 Wochen davor.`,
+    'Verändert:', ...(report.changes.length ? report.changes.map((c) => `- ${c.text}`) : ['- nichts Auffälliges']),
+    'Unverändert:', ...report.stable.map((s) => `- ${s}`),
+  ].join('\n');
+}

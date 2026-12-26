@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1220">
+<title>Hume Lokal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>Hume Lokal</h1>
+  <div>
+    <button id="disconnect" class="ghost" hidden>Trennen</button>
+    <button id="sync">Band synchronisieren</button>
+  </div>
+</header>
+<p id="status" role="status"></p>
+<main>
+  <section id="view-heute">
+    <div id="today" class="grid"></div>
+    <div id="health"></div>
+    <div id="report"></div>
+    <button id="copyPrompt" class="ghost">Für KI-Bericht kopieren</button>
+    <h2>Apple Health importieren</h2>
+    <p class="note">Erst den Kurzbefehl „Health Export“ ausführen, dann hier tippen.</p>
+    <div class="row"><button id="importHealth">Aus Zwischenablage importieren</button></div>
+    <details><summary>Oder Text von Hand einfügen</summary><textarea id="healthText" rows="4"></textarea></details>
+    <p class="note">* Schätzwerte des Bands ohne medizinische Aussagekraft. Die Scores sind eigene Berechnungen und entsprechen nicht denen der Hume-App.</p>
+  </section>
+
+  <section id="view-schlaf" hidden>
+    <label>Nacht <select id="night"></select></label>
+    <div id="sleepStats" class="grid"></div>
+    <canvas id="hypno"></canvas>
+    <h2>Letzte Nächte (Stunden)</h2>
+    <canvas id="sleepBars"></canvas>
+  </section>
+
+  <section id="view-verlauf" hidden>
+    <label>Zeitraum <select id="range"><option value="1">24 Stunden</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option><option value="0">Alles</option></select></label>
+    <h2>Puls</h2><canvas id="cHr"></canvas>
+    <h2>HRV</h2><canvas id="cHrv"></canvas>
+    <h2>SpO₂</h2><canvas id="cSpo2"></canvas>
+    <h2>Hauttemperatur</h2><canvas id="cTemp"></canvas>
+    <h2>Schritte pro Tag</h2><canvas id="cSteps"></canvas>
+  </section>
+
+  <section id="view-koerper" hidden>
+    <div class="row">
+      <button id="weigh">Mit dem Pod messen</button>
+      <input id="manualWeight" inputmode="decimal" placeholder="Gewicht in kg">
+      <button id="addWeight" class="ghost">Eintragen</button>
+    </div>
+    <div id="bodyStats" class="grid"></div>
+    <h2>Blutdruck mit der Manschette</h2>
+    <div class="row">
+      <input id="sys" inputmode="numeric" placeholder="oberer Wert">
+      <input id="dia" inputmode="numeric" placeholder="unterer Wert">
+      <button id="addCuff" class="ghost">Speichern</button>
+    </div>
+    <p class="note">Ab drei Messungen mit getragenem Band wird dessen Schätzung abgeglichen. Genauer wird der Sensor dadurch nicht, einen echten Anstieg kann er übersehen. Miss deshalb weiter gelegentlich nach.</p>
+    <p class="note">Berechnet mit veröffentlichten BIA-Formeln aus Gewicht und Impedanz, nicht mit den Formeln von Hume. Achte auf den Trend. Nicht messen mit Herzschrittmacher oder anderem elektronischen Implantat.</p>
+    <h2>Gewicht</h2><canvas id="cWeight"></canvas>
+    <h2>Körperfett</h2><canvas id="cFat"></canvas>
+    <h2>Impedanz je Segment</h2><table id="segments"></table>
+    <details><summary>Bluetooth-Protokoll der letzten Messung</summary><pre id="podLog"></pre></details>
+  </section>
+
+  <section id="view-live" hidden>
+    <button id="liveBtn">Live-Messung starten</button>
+    <div id="liveStats" class="grid"></div>
+    <canvas id="cLive"></canvas>
+  </section>
+
+  <section id="view-mehr" hidden>
+    <h2>Profil</h2>
+    <form id="profileForm">
+      <label>Alter <input id="p_age" type="number" min="10" max="110"></label>
+      <label>Geschlecht <select id="p_sex"><option value="m">männlich</option><option value="f">weiblich</option></select></label>
+      <label>Größe (cm) <input id="p_height" type="number" min="100" max="230"></label>
+      <label>Aktivität <select id="p_activity"><option value="0">wenig</option><option value="1">mittel</option><option value="2">viel</option></select></label>
+      <label>Schlafziel (h) <input id="p_sleepGoal" type="number" min="5" max="11" step="0.5"></label>
+      <label>Schrittziel <input id="p_stepGoal" type="number" min="1000" step="500"></label>
+      <label>Körperfett-Korrektur (Prozentpunkte) <input id="p_fatOffset" type="number" min="-15" max="15" step="0.1"></label>
+      <button>Speichern</button>
+    </form>
+    <p class="note">Korrektur: Wenn du einen Referenzwert hast (z. B. DEXA oder einen früheren Hume-Wert), trage hier die Differenz ein.</p>
+    <h2>Band</h2>
+    <div class="row">
+      <select id="metric"><option value="1">Puls</option><option value="2">SpO₂</option><option value="3">Temperatur</option><option value="4">HRV</option></select>
+      <input id="minutes" type="number" min="1" max="180" value="5" aria-label="Minuten">
+      <button id="setInterval" class="ghost">Messintervall (min) setzen</button>
+    </div>
+    <p class="note">Kürzere Intervalle liefern genauere Scores und kosten Akku.</p>
+    <button id="setClock" class="ghost">Uhr des Bands stellen</button>
+    <h2>Deine Daten</h2>
+    <p class="note">Alles liegt nur auf diesem Gerät. Sichere regelmäßig: Wer die Browserdaten löscht, löscht auch den Verlauf.</p>
+    <div class="row">
+      <button id="backup">Sicherung speichern</button>
+      <label class="file">Sicherung einspielen <input id="restore" type="file" accept=".json"></label>
+    </div>
+    <div class="row"><select id="csvType"></select><button id="csv" class="ghost">CSV exportieren</button></div>
+    <button id="wipe" class="danger">Alle Daten löschen</button>
+  </section>
+</main>
+<nav>
+  <button data-view="heute" class="active">Heute</button>
+  <button data-view="schlaf">Schlaf</button>
+  <button data-view="verlauf">Verlauf</button>
+  <button data-view="koerper">Körper</button>
+  <button data-view="live">Live</button>
+  <button data-view="mehr">Mehr</button>
+</nav>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
