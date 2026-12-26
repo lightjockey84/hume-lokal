@@ -42,11 +42,15 @@ function split(map, now) {
 
 export function buildReport(data, profile, now = new Date()) {
   const m = dailyMetrics(data, now);
-  const out = { changes: [], stable: [], missing: [] };
+  const out = { changes: [], stable: [], missing: [], week: [] };
   const compare = (label, map, { unit, digits = 0, threshold, up, down, shift = true }) => {
     // Nachtwerte gehören zum Aufwachtag, heute zählt also mit.
     const { cur, prev } = split(map, shift ? new Date(+now + DAY) : now);
-    if (cur.length < 3 || prev.length < 3) return out.missing.push(label);
+    if (cur.length < 3 || prev.length < 3) {
+      // Noch kein Vergleich möglich: wenigstens die aktuelle Woche nennen.
+      if (cur.length) out.week.push(`${label}: ${f(mean(cur), digits)}${unit} (Mittel aus ${cur.length} Tagen)`);
+      return out.missing.push(label);
+    }
     const a = mean(cur), b = mean(prev), d = a - b;
     const line = `${label}: ${f(a, digits)}${unit} (davor ${f(b, digits)}${unit})`;
     if (Math.abs(d) < threshold) return out.stable.push(line);
@@ -88,8 +92,10 @@ export function aiPrompt(report, profile) {
     'Nutze nur die Zahlen unten, erfinde nichts, stelle keine Diagnosen. Erkläre, was zusammenhängen könnte (als Vermutung kennzeichnen), und nenne höchstens zwei konkrete Tipps für diese Woche.',
     'Wenn sich nichts geändert hat, sag das in einem Satz.',
     `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}. Vergleich: letzte 7 Tage gegen die 4 Wochen davor.`,
-    'Verändert:', ...(report.changes.length ? report.changes.map((c) => `- ${c.text}`) : ['- nichts Auffälliges']),
-    'Unverändert:', ...report.stable.map((s) => `- ${s}`),
+    ...(report.changes.length || report.stable.length
+      ? ['Verändert:', ...(report.changes.length ? report.changes.map((c) => `- ${c.text}`) : ['- nichts Auffälliges']), 'Unverändert:', ...report.stable.map((s) => `- ${s}`)]
+      : []),
+    ...(report.week.length ? ['Nur aktuelle Werte, noch ohne Vergleich (keine Veränderung behaupten, auch nicht „alles unverändert“):', ...report.week.map((s) => `- ${s}`)] : []),
   ].join('\n');
 }
 

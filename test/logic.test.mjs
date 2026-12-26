@@ -91,3 +91,8 @@ assert.match(warnings({ health: series('rhr', (i) => (i < 2 ? 66 : 55)) }, nowW)
 assert.match(warnings({ health: series('hrv', (i) => (i < 2 ? 30 : 55)) }, nowW)[0].text, /HRV/);
 assert.equal(warnings({ cuff: [{ time: nowW, sys: 185, dia: 100 }] }, nowW)[0].urgent, true);
 console.log('Warnungen bestanden.');
+
+const early = buildReport({ health: series('rhr', () => 55).slice(0, 6) }, { age: 40 }, nowW);
+assert.match(aiPrompt(early, { age: 40 }), /Ruhepuls: 55 bpm \(Mittel aus/);
+assert.doesNotMatch(aiPrompt(early, { age: 40 }), /nichts Auffälliges/);
+console.log('Früher Bericht bestanden.');
