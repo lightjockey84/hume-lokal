@@ -94,7 +94,8 @@ console.log('Warnungen bestanden.');
 
 const early = buildReport({ health: series('rhr', () => 55).slice(0, 6) }, { age: 40 }, nowW);
 assert.match(aiPrompt(early, { age: 40 }), /Ruhepuls: 55 bpm \(Mittel aus/);
-assert.doesNotMatch(aiPrompt(early, { age: 40 }), /nichts Auffälliges/);
+assert.match(aiPrompt(early, { age: 40 }), /KEINEN Vergleich/);
+assert.doesNotMatch(aiPrompt(early, { age: 40 }), /Auffällig:|Verändert/);
 console.log('Früher Bericht bestanden.');
 
 const { cmdMeasure } = await import('../js/protocol.js');

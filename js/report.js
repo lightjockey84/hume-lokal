@@ -87,15 +87,20 @@ export function buildReport(data, profile, now = new Date()) {
 
 /** Auftrag für das Sprachmodell; enthält nur Zusammenfassungen, keinen Namen. */
 export function aiPrompt(report, profile) {
+  const list = (title, items) => (items.length ? [title, ...items.map((s) => `- ${s}`)] : []);
+  // Ohne Vergleichswerte darf das (kleine) Modell gar nicht erst von Veränderungen sprechen.
+  const compared = report.stable.length > 0 || report.changes.some((c) => c.text.includes('(davor'));
   return [
-    'Du bist ein nüchterner Gesundheits-Coach. Schreibe auf Deutsch höchstens 150 Wörter.',
-    'Nutze nur die Zahlen unten, erfinde nichts, stelle keine Diagnosen. Stelle Zusammenhänge nur her, wenn sich ein Wert laut Liste „Verändert“ tatsächlich verändert hat, und kennzeichne sie als Vermutung. Nenne höchstens zwei konkrete Tipps für diese Woche, passend zu den Zahlen.',
-    'Wenn sich nichts geändert hat, sag das in einem Satz.',
-    `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}. Vergleich: letzte 7 Tage gegen die 4 Wochen davor.`,
-    ...(report.changes.length || report.stable.length
-      ? ['Verändert:', ...(report.changes.length ? report.changes.map((c) => `- ${c.text}`) : ['- nichts Auffälliges']), 'Unverändert:', ...report.stable.map((s) => `- ${s}`)]
-      : []),
-    ...(report.week.length ? ['Nur aktuelle Werte, noch ohne Vergleich (keine Veränderung behaupten, auch nicht „alles unverändert“):', ...report.week.map((s) => `- ${s}`)] : []),
+    'Du bist ein nüchterner Gesundheits-Coach. Schreibe auf Deutsch und per Du höchstens 100 Wörter.',
+    'Nutze nur die Angaben unten. Erfinde nichts, deute nichts hinein, stelle keine Diagnosen und keine Zusammenhänge zwischen den Werten her. Zähle nicht alle Zahlen auf.',
+    'Gib höchstens zwei Tipps, und nur zu Punkten unter „Auffällig“. Gibt es keine, sag in einem Satz, dass nichts auffällt.',
+    compared
+      ? 'Verglichen werden die letzten 7 Tage mit den 4 Wochen davor.'
+      : 'Es gibt noch KEINEN Vergleich mit früher. Schreibe deshalb nie „gestiegen“, „gesunken“, „verbessert“, „verschlechtert“ oder „unverändert“.',
+    `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}.`,
+    ...list('Auffällig:', report.changes.map((c) => `${c.text} Passender Tipp: ${c.tip}`)),
+    ...list('Ohne nennenswerte Veränderung:', report.stable),
+    ...list('Aktuelle Werte:', report.week),
   ].join('\n');
 }
 
