@@ -28,7 +28,8 @@ export function dailyMetrics(data, now = new Date()) {
     bedtime: fromNights(night, (n) => bed(n.start)),
     rhr: pick(fromNights(band, (n) => median(during(data.hr || [], n))), perDay(health, 'rhr')),
     hrv: pick(fromNights(band, (n) => mean(during(data.hrv || [], n, 'hrv'))), perDay(health, 'hrv')),
-    steps: pick(bandSteps, perDay(health, 'steps')),
+    // Schritte: pro Tag das Gerät, das am meisten mitbekommen hat.
+    steps: [...perDay(health, 'steps')].reduce((all, [k, v]) => all.set(k, Math.max(v, all.get(k) ?? 0)), new Map(bandSteps)),
     temp: fromNights(band, (n) => median(during(data.temp || [], n))),
     // Waagen: beide Quellen zusammen, der Pod gewinnt am selben Tag.
     weight: new Map([perDay(health, 'weight'), new Map((data.body || []).map((b) => [dayKey(b.time), b.weight]))].flatMap((m) => [...m])),

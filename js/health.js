@@ -53,6 +53,12 @@ export function parseHealth(text) {
     } else out.values.push({ time, kind, value });
   }
   out.cuff = [...bp.values()].filter((r) => r.sys && r.dia);
+  // Schritte je Quelle einzeln abfragen: pro Tag zählt der höchste Wert, nie die Summe.
+  const steps = new Map();
+  for (const v of out.values) {
+    if (v.kind === 'steps' && !(steps.get(dayKey(v.time))?.value >= v.value)) steps.set(dayKey(v.time), v);
+  }
+  out.values = [...out.values.filter((v) => v.kind !== 'steps'), ...steps.values()];
   return out;
 }
 

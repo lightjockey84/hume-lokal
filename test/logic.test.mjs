@@ -111,3 +111,7 @@ assert.equal(table.length - header - 1, 14);
 assert.equal(table.at(-1).split(';').length, table[header].split(';').length);
 assert.match(table.at(-1), /^2026-12-26;.*;55;.*118\/76/);
 console.log('Claude-Export bestanden.');
+
+const two = parseHealth('steps;2026-12-20T00:00:00+01:00;8000\nsteps;2026-12-20T00:00:00+01:00;5000\nsteps;2026-12-21T00:00:00+01:00;100');
+assert.deepEqual(two.values.map((v) => v.value), [8000, 100]);
+console.log('Schritte-Quellen bestanden.');
