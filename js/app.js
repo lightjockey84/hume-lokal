@@ -213,17 +213,20 @@ async function toggleLive() {
     if (m.hr) { live.push({ time: new Date(), value: m.hr }); live = live.slice(-300); if (current() === 'live') VIEWS.live(); }
   };
   b.on('notify', onNotify);
-  await b.sendRaw(P.cmdMeasure(1));
+  const type = Number($('liveType').value);
+  await b.sendRaw(P.cmdMeasure(type));
   btn.dataset.on = '1';
   btn.textContent = 'Live-Messung stoppen';
-  stopLive.handler = [b, onNotify];
-  status('Live-Messung läuft.');
+  stopLive.handler = [b, onNotify, type];
+  $('liveType').disabled = true;
+  status(type === 2 ? 'Live-Messung läuft. Puls nach ca. 10 s.' : 'Live-Messung läuft. Alle Werte nach ca. 30 s, Arm ruhig halten.');
 }
 
 async function stopLive() {
-  const [b, fn] = stopLive.handler || [];
-  if (b) { b.off('notify', fn); if (b.connected) await b.sendRaw(P.cmdStopMeasure()).catch(() => {}); }
+  const [b, fn, type] = stopLive.handler || [];
+  if (b) { b.off('notify', fn); if (b.connected) await b.sendRaw(P.cmdMeasure(type, false)).catch(() => {}); }
   stopLive.handler = null;
+  $('liveType').disabled = false;
   delete $('liveBtn').dataset.on;
   $('liveBtn').textContent = 'Live-Messung starten';
 }
@@ -437,7 +440,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 9 · bereit');
+else status('Version 10 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

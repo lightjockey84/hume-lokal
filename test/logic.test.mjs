@@ -96,3 +96,8 @@ const early = buildReport({ health: series('rhr', () => 55).slice(0, 6) }, { age
 assert.match(aiPrompt(early, { age: 40 }), /Ruhepuls: 55 bpm \(Mittel aus/);
 assert.doesNotMatch(aiPrompt(early, { age: 40 }), /nichts Auffälliges/);
 console.log('Früher Bericht bestanden.');
+
+const { cmdMeasure } = await import('../js/protocol.js');
+assert.deepEqual([...cmdMeasure(2)].slice(0, 3), [0x28, 2, 1]);
+assert.deepEqual([...cmdMeasure(3, false)].slice(0, 3), [0x28, 3, 0]);
+console.log('Live-Befehl bestanden.');

@@ -133,9 +133,9 @@ export function cmdDeviceInfo() { return buildCommand(OP.DEVICE_INFO); }
 export function cmdTime() { return buildCommand(OP.TIME); }
 export function cmdStopMeasure() { return buildCommand(OP.STOP_MEASURE); }
 
-/** 0x28 measurement: [0x28, 1, start, openPPG, openPPI] */
-export function cmdMeasure(start = 1, openPPG = 0, openPPI = 0) {
-  return buildCommand(OP.MEASURE, [1, start ? 1 : 0, openPPG ? 1 : 0, openPPI ? 1 : 0]);
+/** 0x28 measurement: [0x28, type, start]. type 1=HRV 2=Puls 3=SpO2 4=Temperatur (PROTOCOL.md). */
+export function cmdMeasure(type, start = true) {
+  return buildCommand(OP.MEASURE, [type, start ? 1 : 0]);
 }
 
 /** 0x2B read auto-logging for a metric (1=HR 2=SpO2 3=temp 4=HRV). */

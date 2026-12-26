@@ -95,7 +95,10 @@
   </section>
 
   <section id="view-live" hidden>
-    <button id="liveBtn">Live-Messung starten</button>
+    <div class="row">
+      <select id="liveType" aria-label="Messart"><option value="3">Alle Werte (ca. 30 s)</option><option value="2">Nur Puls (schnell)</option></select>
+      <button id="liveBtn">Live-Messung starten</button>
+    </div>
     <div id="liveStats" class="grid"></div>
     <canvas id="cLive"></canvas>
   </section>
