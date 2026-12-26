@@ -53,18 +53,13 @@ export function parseHealth(text) {
     } else out.values.push({ time, kind, value });
   }
   out.cuff = [...bp.values()].filter((r) => r.sys && r.dia);
-  // Schritte je Quelle einzeln abfragen (am besten stundenweise): je Zeitabschnitt zählt
-  // der höchste Wert, nie die Summe der Geräte. Danach werden die Abschnitte je Tag addiert.
+  // Schritte bleiben stundenweise erhalten, damit die App sie mit dem Band abgleichen kann.
+  // Gleiche Stunde aus zwei Quellen: höchster Wert, nie die Summe.
   const slots = new Map();
   for (const v of out.values) {
-    if (v.kind === 'steps') slots.set(+v.time, Math.max(v.value, slots.get(+v.time) ?? 0));
+    if (v.kind === 'steps' && !(slots.get(+v.time)?.value >= v.value)) slots.set(+v.time, v);
   }
-  const days = new Map();
-  for (const [t, value] of slots) {
-    const time = new Date(new Date(t).setHours(0, 0, 0, 0));
-    days.set(+time, { time, kind: 'steps', value: value + (days.get(+time)?.value ?? 0) });
-  }
-  out.values = [...out.values.filter((v) => v.kind !== 'steps'), ...days.values()];
+  out.values = [...out.values.filter((v) => v.kind !== 'steps'), ...slots.values()];
   return out;
 }
 
@@ -94,4 +89,32 @@ export function perDay(values, kind) {
   const m = new Map();
   for (const v of values) if (v.kind === kind) m.set(dayKey(v.time), v.value);
   return m;
+}
+
+/**
+ * Schritte je Tag: je Stunde zählt Band ODER iPhone (der höhere Wert), danach Summe.
+ * So kommt nur dazu, was das iPhone zusätzlich mitbekommen hat.
+ */
+export function stepsPerDay(data) {
+  const hours = new Map(); // Tag → Map(Stunde → { band, phone })
+  const slot = (time) => {
+    const day = dayKey(time);
+    if (!hours.has(day)) hours.set(day, new Map());
+    const h = time.getHours();
+    if (!hours.get(day).has(h)) hours.get(day).set(h, { band: 0, phone: 0 });
+    return hours.get(day).get(h);
+  };
+  for (const r of data.steps || []) slot(r.time).band += r.steps;
+  // „stepsH“: stundenweiser Import. Ältere Tageswerte („steps“) waren doppelt gezählt und bleiben unbeachtet.
+  for (const v of data.health || []) if (v.kind === 'stepsH') { const s = slot(v.time); s.phone = Math.max(s.phone, v.value); }
+  const bandDay = new Map((data.totals || []).filter((t) => t.steps > 0).map((t) => [dayKey(t.time), t.steps]));
+  const out = new Map(bandDay);
+  for (const [day, slots] of hours) {
+    const values = [...slots.values()];
+    // Nur ein Eintrag um 0 Uhr heißt: versehentlich nach Tag gruppiert. Dann nicht addieren.
+    const daily = slots.size === 1 && slots.has(0);
+    const sum = daily ? Math.max(values[0].band, values[0].phone) : values.reduce((a, v) => a + Math.max(v.band, v.phone), 0);
+    out.set(day, Math.round(Math.max(sum, bandDay.get(day) ?? 0)));
+  }
+  return out;
 }

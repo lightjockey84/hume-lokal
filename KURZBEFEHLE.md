@@ -26,8 +26,8 @@ Die Trainings-Zeile ist noch nicht am iPhone geprüft. Je nach iOS heißt die Ak
 Nach jedem „Wiederholen“ die Ergebnisse mit **Zu Variable hinzufügen** (Variable `Export`) sammeln.
 Am Ende: **Text kombinieren** (Export, neue Zeilen) → **In die Zwischenablage kopieren**.
 
-**Schritte immer nach Quelle filtern** (Filter „Quelle ist …“), sonst zählt der Kurzbefehl GT4, iPhone
-und Band zusammen. Für mehrere Quellen den Block je Quelle einmal anlegen; die App nimmt pro Tag den höchsten Wert.
+**Schritte:** Filter „Quelle ist <dein iPhone>“ und nach Stunde gruppieren. Die App gleicht sie
+stundenweise mit dem Band ab. Andere Quellen nicht mit abfragen.
 
 Fange mit Schritten an, teste den Import und ergänze dann den Rest.
 Liefert eine Art nichts, schreibt deine Uhr sie nicht nach Apple Health.

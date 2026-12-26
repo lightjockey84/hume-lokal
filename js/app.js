@@ -276,7 +276,7 @@ async function importHealth() {
   if (!count) throw new Error('Keine Apple-Health-Daten erkannt. Erst den Kurzbefehl ausführen oder den Text ins Feld einfügen.');
   // Mehrere Arten können denselben Zeitstempel haben: Zeit je Art um Millisekunden versetzen.
   const offset = { steps: 1, rhr: 2, hrv: 3, weight: 4 };
-  await store.put('health', h.values.map((v) => ({ ...v, time: new Date(+v.time + offset[v.kind]) })));
+  await store.put('health', h.values.map((v) => ({ ...v, kind: v.kind === 'steps' ? 'stepsH' : v.kind, time: new Date(+v.time + offset[v.kind]) })));
   await store.put('healthSleep', h.sleep.map((v) => ({ ...v, end: +v.end })));
   await store.put('cuff', h.cuff);
   await store.put('workout', h.workouts.map((v) => ({ ...v, time: new Date(+v.time + 5), end: +v.end })));
@@ -450,7 +450,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 14 · bereit');
+else status('Version 15 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

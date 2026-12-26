@@ -1,6 +1,6 @@
 // Bericht: erst rechnen, was sich wirklich geändert hat, dann nur das erwähnen.
 import { dayKey, mean, median, during, nights, sleepSessions } from './scores.js';
-import { healthSleepBlocks, perDay } from './health.js';
+import { healthSleepBlocks, perDay, stepsPerDay } from './health.js';
 import { confirmedWorkouts, workoutStats } from './activity.js';
 import { bodyComposition } from './body.js';
 
@@ -21,15 +21,13 @@ export function dailyMetrics(data, now = new Date()) {
   const recent = (map) => [...map.keys()].filter((k) => k >= since).length;
   const pick = (a, b) => (recent(a) >= recent(b) ? a : b);
   const night = pick(band, watch);
-  const bandSteps = new Map((data.totals || []).filter((t) => t.steps > 0).map((t) => [dayKey(t.time), t.steps]));
   return {
     night,
     sleep: fromNights(night, (n) => n.asleep / 60),
     bedtime: fromNights(night, (n) => bed(n.start)),
     rhr: pick(fromNights(band, (n) => median(during(data.hr || [], n))), perDay(health, 'rhr')),
     hrv: pick(fromNights(band, (n) => mean(during(data.hrv || [], n, 'hrv'))), perDay(health, 'hrv')),
-    // Schritte: pro Tag das Gerät, das am meisten mitbekommen hat.
-    steps: [...perDay(health, 'steps')].reduce((all, [k, v]) => all.set(k, Math.max(v, all.get(k) ?? 0)), new Map(bandSteps)),
+    steps: stepsPerDay(data),
     temp: fromNights(band, (n) => median(during(data.temp || [], n))),
     // Waagen: beide Quellen zusammen, der Pod gewinnt am selben Tag.
     weight: new Map([perDay(health, 'weight'), new Map((data.body || []).map((b) => [dayKey(b.time), b.weight]))].flatMap((m) => [...m])),
