@@ -24,7 +24,12 @@ let band = null;
 let live = [];
 
 const status = (text, error = false) => { $('status').textContent = text; $('status').classList.toggle('error', error); };
-const fail = (e) => { if (e.name !== 'NotFoundError') { console.error(e); status(e.message, true); } else status(''); };
+// Jeden Fehler anzeigen; Bluetooth-Browser werfen teils Texte statt Error-Objekte.
+const fail = (e) => {
+  console.error(e);
+  const detail = [e?.name, e?.message].filter(Boolean).join(': ') || String(e);
+  status(e?.name === 'NotFoundError' ? `Kein Gerät gewählt oder gefunden (${detail}).` : `Fehler: ${detail}`, true);
+};
 const card = (label, value, sub = '') => `<div class="card"><span>${label}</span><strong>${value}</strong><small>${sub}</small></div>`;
 
 // ---------- Ansichten ----------
@@ -153,7 +158,7 @@ async function refresh() { data = await store.all(); show(current()); }
 async function connectBand() {
   if (band?.connected) return band;
   const b = new BleManager();
-  status('Suche Band …');
+  status('Suche Band … Wähle in der Liste „Hume Band“.');
   await b.connect();
   b.on('disconnect', () => { if (band === b) { band = null; status('Band getrennt.'); setButtons(); } });
   band = b;
@@ -396,6 +401,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
+else status('Version 5 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

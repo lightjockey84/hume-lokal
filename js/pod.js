@@ -42,7 +42,7 @@ export class Weighing {
  */
 export async function weigh(profile, { onStatus = () => {}, onLog = () => {}, timeoutMs = 90000, impedanceWaitMs = 20000 } = {}) {
   const device = await navigator.bluetooth.requestDevice({
-    filters: [{ namePrefix: 'Body Pod' }, { namePrefix: 'Hume Pod' }, { namePrefix: 'Hume Body' }],
+    acceptAllDevices: true,
     optionalServices: [SERVICE],
   });
   onStatus('Verbinde …');

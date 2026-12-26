@@ -40,13 +40,9 @@ export class BleManager extends EventTarget {
   async connect() {
     if (!BleManager.supported) throw new Error('Dieser Browser kann kein Web Bluetooth.');
 
+    // Kein Namensfilter: Manche Browser (Bluefy) blenden das Band sonst aus.
     this.device = await navigator.bluetooth.requestDevice({
-      filters: [
-        { namePrefix: 'Hume' },
-        { namePrefix: '2301B' },
-        { namePrefix: 'X3B' },
-        { services: [GATT.SERVICE] },
-      ],
+      acceptAllDevices: true,
       optionalServices: [GATT.SERVICE],
     });
 
