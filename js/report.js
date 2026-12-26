@@ -89,7 +89,7 @@ export function buildReport(data, profile, now = new Date()) {
 export function aiPrompt(report, profile) {
   return [
     'Du bist ein nüchterner Gesundheits-Coach. Schreibe auf Deutsch höchstens 150 Wörter.',
-    'Nutze nur die Zahlen unten, erfinde nichts, stelle keine Diagnosen. Erkläre, was zusammenhängen könnte (als Vermutung kennzeichnen), und nenne höchstens zwei konkrete Tipps für diese Woche.',
+    'Nutze nur die Zahlen unten, erfinde nichts, stelle keine Diagnosen. Stelle Zusammenhänge nur her, wenn sich ein Wert laut Liste „Verändert“ tatsächlich verändert hat, und kennzeichne sie als Vermutung. Nenne höchstens zwei konkrete Tipps für diese Woche, passend zu den Zahlen.',
     'Wenn sich nichts geändert hat, sag das in einem Satz.',
     `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}. Vergleich: letzte 7 Tage gegen die 4 Wochen davor.`,
     ...(report.changes.length || report.stable.length
