@@ -53,12 +53,18 @@ export function parseHealth(text) {
     } else out.values.push({ time, kind, value });
   }
   out.cuff = [...bp.values()].filter((r) => r.sys && r.dia);
-  // Schritte je Quelle einzeln abfragen: pro Tag zählt der höchste Wert, nie die Summe.
-  const steps = new Map();
+  // Schritte je Quelle einzeln abfragen (am besten stundenweise): je Zeitabschnitt zählt
+  // der höchste Wert, nie die Summe der Geräte. Danach werden die Abschnitte je Tag addiert.
+  const slots = new Map();
   for (const v of out.values) {
-    if (v.kind === 'steps' && !(steps.get(dayKey(v.time))?.value >= v.value)) steps.set(dayKey(v.time), v);
+    if (v.kind === 'steps') slots.set(+v.time, Math.max(v.value, slots.get(+v.time) ?? 0));
   }
-  out.values = [...out.values.filter((v) => v.kind !== 'steps'), ...steps.values()];
+  const days = new Map();
+  for (const [t, value] of slots) {
+    const time = new Date(new Date(t).setHours(0, 0, 0, 0));
+    days.set(+time, { time, kind: 'steps', value: value + (days.get(+time)?.value ?? 0) });
+  }
+  out.values = [...out.values.filter((v) => v.kind !== 'steps'), ...days.values()];
   return out;
 }
 

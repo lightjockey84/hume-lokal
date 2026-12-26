@@ -114,4 +114,7 @@ console.log('Claude-Export bestanden.');
 
 const two = parseHealth('steps;2026-12-20T00:00:00+01:00;8000\nsteps;2026-12-20T00:00:00+01:00;5000\nsteps;2026-12-21T00:00:00+01:00;100');
 assert.deepEqual(two.values.map((v) => v.value), [8000, 100]);
+// Uhr und Handy stundenweise: je Stunde das Maximum, dann die Tagessumme.
+const hourly = parseHealth(['09:00:00;500', '09:00:00;450', '10:00:00;0', '10:00:00;300', '11:00:00;200'].map((x) => `steps;2026-12-20T${x}`).join('\n'));
+assert.deepEqual(hourly.values.map((v) => v.value), [1000]);
 console.log('Schritte-Quellen bestanden.');

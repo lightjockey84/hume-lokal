@@ -43,7 +43,7 @@ function renderToday() {
   const rec = S.recovery(nights, hrv, hr, profile.sleepGoal);
   const rhr = S.median(S.during(hr, night));
   const load = profile.age ? S.strain(hr.filter(isToday), profile, rhr ?? 60) : null;
-  const totals = (data.totals || []).find(isToday);
+  const steps = dailyMetrics(data).steps.get(today);
   const stress = S.mean(hrv.filter(isToday).map((r) => r.stress).filter((v) => v > 0));
   const spo2 = S.mean(S.during(data.spo2 || [], night));
   const temps = nights.map((n) => S.median(S.during(data.temp || [], n)));
@@ -58,7 +58,7 @@ function renderToday() {
     card('Erholung', fmt(rec?.score, 0, ' %'), rec ? nightNote : 'braucht 4 Nächte Daten') +
     card('Schlaf', fmt(night ? S.sleepScore(night, nights.slice(0, -1), profile.sleepGoal) : null), night ? `${hm(night.asleep)} · ${nightNote}` : nightNote) +
     card('Belastung', fmt(load, 1), profile.age ? 'heute, Skala 0–21' : 'Alter unter „Mehr“ eintragen') +
-    card('Schritte', fmt(totals?.steps), `Ziel ${fmt(profile.stepGoal)}`) +
+    card('Schritte', fmt(steps), `Ziel ${fmt(profile.stepGoal)}`) +
     card('Ruhepuls', fmt(rhr, 0, ' bpm'), rec ? `üblich ${fmt(rec.rhrBase)}` : 'im Schlaf') +
     card('HRV', fmt(S.mean(S.during(hrv, night, 'hrv')), 0, ' ms'), rec ? `üblich ${fmt(rec.hrvBase)}` : 'im Schlaf') +
     card('Stress', fmt(stress), 'heute, Wert des Bands') +
@@ -83,7 +83,7 @@ function renderHealth() {
     const e = latest(map);
     return e ? card(label, fmt(e[1], d, unit), date(new Date(`${e[0]}T12:00`))) : '';
   };
-  const html = item('Schritte', perDay(data.health || [], 'steps'), 0, '') + item('Schlaf', m.sleep, 1, ' h') +
+  const html = item('Schlaf', m.sleep, 1, ' h') +
     item('Ruhepuls', m.rhr, 0, ' bpm') + item('HRV', m.hrv, 0, ' ms');
   $('health').innerHTML = html ? `<h2>Aus Apple Health</h2><div class="grid">${html}</div>` : '';
 }
@@ -123,7 +123,8 @@ function renderTrends() {
   lineChart($('cHrv'), pts('hrv', 'hrv'), { unit: 'ms', color: '#a855f7' });
   lineChart($('cSpo2'), pts('spo2'), { unit: '%', color: '#22c55e' });
   lineChart($('cTemp'), pts('temp'), { unit: '°C', color: '#f59e0b' });
-  lineChart($('cSteps'), pts('totals', 'steps'), { unit: 'Schritte' });
+  const stepDays = [...dailyMetrics(data).steps].map(([k, value]) => ({ time: new Date(`${k}T00:00`), value }));
+  lineChart($('cSteps'), stepDays.filter((d) => d.time >= from - 86400000).sort((a, b) => a.time - b.time), { unit: 'Schritte' });
 }
 
 function renderBody() {
@@ -449,7 +450,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 13 · bereit');
+else status('Version 14 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

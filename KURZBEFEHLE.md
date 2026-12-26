@@ -12,7 +12,7 @@ Für jede Zeile der Tabelle diesen Block bauen:
 
 | Art in Health | Gruppieren | Text |
 |---|---|---|
-| Schritte | Tag | `steps;Startdatum;Wert` |
+| Schritte (je Quelle einzeln) | Stunde | `steps;Startdatum;Wert` |
 | Ruhepuls | Tag | `rhr;Startdatum;Wert` |
 | Herzfrequenzvariabilität | Tag | `hrv;Startdatum;Wert` |
 | Gewicht | Tag | `weight;Startdatum;Wert` |
