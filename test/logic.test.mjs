@@ -145,3 +145,7 @@ assert.equal(by.stress.avg, 30);
 assert.equal(by.stress.prev, null);
 assert.equal(trends(tData, 0, tNow).find((t) => t.key === 'steps').points.length, 13); // ohne das iPhone vor dem Band
 console.log('Verlauf bestanden.');
+
+const exp = claudeExport(tData, { age: 40, sleepGoal: 8, stepGoal: 10000 }, tNow);
+assert.ok(!exp.includes('3.000;') && exp.includes('9.000'));
+console.log('Export ohne alte Schritte bestanden.');

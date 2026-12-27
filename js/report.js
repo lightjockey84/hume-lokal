@@ -190,6 +190,8 @@ export function claudeExport(data, profile, now = new Date()) {
   const onDay = (list, key, field = 'time') => (list || []).filter((r) => dayKey(r[field]) === key);
   const workouts = confirmedWorkouts(data.workout || []);
   const columns = ['Datum', 'Schlaf h', 'tief min', 'REM min', 'wach min', 'eingeschlafen', 'Ruhepuls', 'HRV ms', 'SpO2 Nacht %', 'Hauttemp C', 'Stress', 'Schritte', 'Gewicht kg', 'Körperfett %', 'Blutdruck Manschette', 'Sport'];
+  // Schritte vor den ersten Banddaten stammen nur vom iPhone und sind nicht vergleichbar.
+  const firstBand = (data.totals || []).filter((t) => t.steps > 0).map((t) => dayKey(t.time)).sort()[0] ?? '';
   const rows = [];
   for (let i = 29; i >= 0; i--) {
     const day = dayKey(new Date(+now - i * DAY));
@@ -200,7 +202,7 @@ export function claudeExport(data, profile, now = new Date()) {
     const values = [
       num(m.sleep.get(day), 1), num(night?.deep), num(night?.rem), num(night?.awake), night ? time(night.start) : '',
       num(m.rhr.get(day)), num(m.hrv.get(day)), spo2.length ? num(median(spo2)) : '', num(m.temp.get(day), 1),
-      stress.length ? num(mean(stress)) : '', num(m.steps.get(day)), num(m.weight.get(day), 1), num(body?.fat, 1),
+      stress.length ? num(mean(stress)) : '', num(day >= firstBand ? m.steps.get(day) : undefined), num(m.weight.get(day), 1), num(body?.fat, 1),
       onDay(data.cuff, day).map((c) => `${c.sys}/${c.dia}`).join(', '),
       onDay(workouts, day).map((w) => {
         const s = workoutStats(w, data.hr || []);
