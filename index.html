@@ -45,12 +45,14 @@
   </section>
 
   <section id="view-verlauf" hidden>
-    <label>Zeitraum <select id="range"><option value="1">24 Stunden</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option><option value="0">Alles</option></select></label>
-    <h2>Puls</h2><canvas id="cHr"></canvas>
-    <h2>HRV</h2><canvas id="cHrv"></canvas>
-    <h2>SpO₂</h2><canvas id="cSpo2"></canvas>
-    <h2>Hauttemperatur</h2><canvas id="cTemp"></canvas>
-    <h2>Schritte pro Tag</h2><canvas id="cSteps"></canvas>
+    <label>Zeitraum <select id="range"><option value="7">7 Tage</option><option value="30" selected>30 Tage</option><option value="90">3 Monate</option><option value="365">1 Jahr</option><option value="0">Alles</option></select></label>
+    <h2>Tageswerte</h2>
+    <div id="daily"></div>
+    <h2>Einzelmessungen</h2>
+    <h3>Puls</h3><canvas id="cHr"></canvas>
+    <h3>HRV</h3><canvas id="cHrv"></canvas>
+    <h3>SpO₂</h3><canvas id="cSpo2"></canvas>
+    <h3>Hauttemperatur</h3><canvas id="cTemp"></canvas>
   </section>
 
   <section id="view-sport" hidden>
@@ -134,6 +136,8 @@
       <label class="file">Sicherung einspielen <input id="restore" type="file" accept=".json"></label>
     </div>
     <div class="row"><select id="csvType"></select><button id="csv" class="ghost">CSV exportieren</button></div>
+    <h3>Vom Band geliefert</h3>
+    <p class="note" id="reach" style="white-space: pre-line"></p>
     <button id="wipe" class="danger">Alle Daten löschen</button>
   </section>
 </main>

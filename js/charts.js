@@ -53,6 +53,7 @@ export function lineChart(canvas, data, opts = {}) {
     ? data
     : [{ label: opts.label || '', color: opts.color || COLORS.line, points: data || [] }];
   const multi = series.length > 1;
+  const stamp = opts.dateOnly ? (d) => `${d.getDate()}.${d.getMonth() + 1}.` : fmtDay;
   const hasLegend = multi && series.some((s) => s.label);
   const all = series.flatMap((s) => s.points);
   const C = palette(opts);
@@ -124,9 +125,9 @@ export function lineChart(canvas, data, opts = {}) {
     // x labels
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.fillText(fmtDay(new Date(xMin)), padL, h - 8);
+    ctx.fillText(stamp(new Date(xMin)), padL, h - 8);
     ctx.textAlign = 'right';
-    ctx.fillText(fmtDay(new Date(xMax)), w - padR, h - 8);
+    ctx.fillText(stamp(new Date(xMax)), w - padR, h - 8);
 
     series.forEach((s) => {
       if (!s.points.length) return;
@@ -198,7 +199,7 @@ export function lineChart(canvas, data, opts = {}) {
 
     // tooltip box
     ctx.font = '11px system-ui, sans-serif';
-    const timeStr = refTime instanceof Date ? fmtDay(refTime) : '';
+    const timeStr = refTime instanceof Date ? stamp(refTime) : '';
     const lines = [timeStr, ...rows.map((r) => r.text)];
     const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + (multi ? 18 : 12) + 12;
     const th = lines.length * 15 + 8;

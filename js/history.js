@@ -13,13 +13,13 @@ import {
 // Record definitions. `stride` is the fixed per-record length (incl. opcode,
 // 2 header bytes and the 6-byte BCD timestamp at +3..+8). Payload starts at +9.
 export const RECORD_TYPES = {
-  totals: { opcode: OP.TOTALS, label: 'Daily totals', stride: 'variable', unit: '' },
-  steps: { opcode: OP.STEPS, label: 'Steps', stride: 25, unit: 'steps' },
-  sleep: { opcode: OP.SLEEP, label: 'Sleep', stride: 130, unit: '' },
-  hr: { opcode: OP.HR, label: 'Heart rate', stride: 10, unit: 'bpm' },
+  totals: { opcode: OP.TOTALS, label: 'Tageswerte', stride: 'variable', unit: '' },
+  steps: { opcode: OP.STEPS, label: 'Schritte', stride: 25, unit: 'steps' },
+  sleep: { opcode: OP.SLEEP, label: 'Schlaf', stride: 130, unit: '' },
+  hr: { opcode: OP.HR, label: 'Puls', stride: 10, unit: 'bpm' },
   hrv: { opcode: OP.HRV, label: 'HRV', stride: 15, unit: 'ms' },
   spo2: { opcode: OP.SPO2, label: 'SpO₂', stride: 10, unit: '%' },
-  temp: { opcode: OP.TEMP, label: 'Temperature', stride: 11, unit: '°C' },
+  temp: { opcode: OP.TEMP, label: 'Temperatur', stride: 11, unit: '°C' },
 };
 
 // ---------- per-record parsers ----------
@@ -180,10 +180,11 @@ export function downloadHistory(ble, typeKey, opts = {}) {
       if (idleTimer) clearTimeout(idleTimer);
       if (hardTimer) clearTimeout(hardTimer);
     };
-    const done = () => {
+    const done = (complete = true) => {
       if (finished) return;
       finished = true;
       cleanup();
+      opts.onEnd?.(complete);
       resolve(records);
     };
     const scheduleContinue = () => {
@@ -209,7 +210,7 @@ export function downloadHistory(ble, typeKey, opts = {}) {
     };
 
     ble.on('notify', onNotify);
-    hardTimer = setTimeout(() => { done(); }, timeoutMs);
+    hardTimer = setTimeout(() => { done(false); }, timeoutMs);
 
     ble.sendRaw(cmdHistory(opcode, HIST_MODE.START, opts.since || null))
       .then(() => scheduleContinue())

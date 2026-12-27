@@ -128,3 +128,20 @@ const bandDays = Array.from({ length: 7 }, (_, i) => ({ time: new Date(2026, 11,
 const r2 = buildReport({ health: phoneOnly, totals: bandDays }, { age: 40 }, nowW);
 assert.ok(![...r2.changes.map((c) => c.text), ...r2.stable].some((t) => t.startsWith('Schritte')));
 console.log('Schrittvergleich bestanden.');
+
+const { trends } = await import('../js/report.js');
+const tNow = new Date(2026, 11, 27, 12);
+const tDay = (i) => new Date(2026, 11, 27 - i, 12);
+const tData = {
+  totals: Array.from({ length: 14 }, (_, i) => ({ time: tDay(i), steps: i === 0 ? 100 : i < 7 ? 9000 : 6000 })),
+  health: [{ time: tDay(20), kind: 'stepsH', value: 3000 }],
+  hrv: [{ time: tDay(1), stress: 40 }, { time: tDay(1), stress: 20 }],
+};
+const by = Object.fromEntries(trends(tData, 7, tNow).map((t) => [t.key, t]));
+assert.equal(by.steps.points.length, 6); // heute (unvollständig) zählt nicht
+assert.equal(by.steps.avg, 9000);
+assert.equal(by.steps.prev, 6000);
+assert.equal(by.stress.avg, 30);
+assert.equal(by.stress.prev, null);
+assert.equal(trends(tData, 0, tNow).find((t) => t.key === 'steps').points.length, 13); // ohne das iPhone vor dem Band
+console.log('Verlauf bestanden.');

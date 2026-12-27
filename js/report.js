@@ -29,9 +29,58 @@ export function dailyMetrics(data, now = new Date()) {
     hrv: pick(fromNights(band, (n) => mean(during(data.hrv || [], n, 'hrv'))), perDay(health, 'hrv')),
     steps: stepsPerDay(data),
     temp: fromNights(band, (n) => median(during(data.temp || [], n))),
+    spo2: fromNights(band, (n) => median(during(data.spo2 || [], n))),
+    stress: stressPerDay(data.hrv || []),
     // Waagen: beide Quellen zusammen, der Pod gewinnt am selben Tag.
     weight: new Map([perDay(health, 'weight'), new Map((data.body || []).map((b) => [dayKey(b.time), b.weight]))].flatMap((m) => [...m])),
   };
+}
+
+function stressPerDay(records) {
+  const days = new Map();
+  for (const r of records) {
+    if (!(r.stress > 0)) continue;
+    const k = dayKey(r.time);
+    if (!days.has(k)) days.set(k, []);
+    days.get(k).push(r.stress);
+  }
+  return new Map([...days].map(([k, v]) => [k, mean(v)]));
+}
+
+/** Größen der Verlaufsansicht. `partial`: der laufende Tag ist noch unvollständig. */
+export const TRENDS = [
+  { key: 'sleep', label: 'Schlaf', unit: 'h', digits: 1 },
+  { key: 'rhr', label: 'Ruhepuls', unit: 'bpm', digits: 0 },
+  { key: 'hrv', label: 'HRV', unit: 'ms', digits: 0 },
+  { key: 'steps', label: 'Schritte', unit: '', digits: 0, partial: true },
+  { key: 'stress', label: 'Stress', unit: '', digits: 0, partial: true },
+  { key: 'spo2', label: 'SpO₂ nachts', unit: '%', digits: 0 },
+  { key: 'temp', label: 'Hauttemperatur nachts', unit: '°C', digits: 1 },
+  { key: 'weight', label: 'Gewicht', unit: 'kg', digits: 1 },
+];
+
+/** Tageswerte der letzten `days` Tage (0 = alle) samt Mittel und Mittel des Zeitraums davor. */
+export function trends(data, days, now = new Date()) {
+  const m = dailyMetrics(data, now);
+  const today = dayKey(now);
+  const back = (n) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+  // Schritte vor den ersten Banddaten stammen nur vom iPhone und sind nicht vergleichbar.
+  const firstBand = (data.totals || []).filter((t) => t.steps > 0).map((t) => dayKey(t.time)).sort()[0] ?? '';
+  return TRENDS.map((t) => {
+    const all = [...m[t.key]]
+      .filter(([k, v]) => v > 0 && k <= today && !(t.partial && k === today) && !(t.key === 'steps' && k < firstBand))
+      .sort(([a], [b]) => a.localeCompare(b));
+    const cur = days ? all.filter(([k]) => k > back(days)) : all;
+    const prev = days ? all.filter(([k]) => k <= back(days) && k > back(2 * days)) : [];
+    // Vergleich erst, wenn beide Zeiträume genug Tage haben.
+    const enough = days && cur.length >= 3 && prev.length >= Math.max(3, Math.ceil(days * 0.4));
+    return {
+      ...t,
+      points: cur.map(([k, value]) => ({ time: new Date(`${k}T00:00`), value })),
+      avg: cur.length ? mean(cur.map(([, v]) => v)) : null,
+      prev: enough ? mean(prev.map(([, v]) => v)) : null,
+    };
+  });
 }
 
 function split(map, now) {

@@ -9,7 +9,7 @@ import * as S from './scores.js';
 import { parseHealth, perDay, num } from './health.js';
 import * as BP from './bp.js';
 import { SPORTS, IGNORED, detect, workoutStats, confirmedWorkouts } from './activity.js';
-import { buildReport, aiPrompt, dailyMetrics, warnings, claudeExport } from './report.js';
+import { buildReport, aiPrompt, dailyMetrics, warnings, claudeExport, trends } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (v, d = 0, unit = '') => (v === null || v === undefined || Number.isNaN(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }) + unit);
@@ -117,14 +117,19 @@ function renderSleep() {
 
 function renderTrends() {
   const days = Number($('range').value);
+  const list = trends(data, days).filter((t) => t.points.length);
+  $('daily').innerHTML = list.map((t) => {
+    const unit = t.unit ? ` ${t.unit}` : '';
+    const before = t.prev === null ? (days ? 'noch kein Vergleich' : `${t.points.length} Tage`) : `davor ${fmt(t.prev, t.digits, unit)}`;
+    return `<h3>${t.label}</h3><p class="note">Ø ${fmt(t.avg, t.digits, unit)} · ${before}</p><canvas id="d_${t.key}"></canvas>`;
+  }).join('') || '<p>Noch keine Tageswerte in diesem Zeitraum.</p>';
+  for (const t of list) lineChart($(`d_${t.key}`), t.points, { unit: t.unit, height: 150, dateOnly: true });
   const from = days ? Date.now() - days * 86400000 : 0;
   const pts = (type, field = 'value') => (data[type] || []).filter((r) => r.time >= from && r[field] > 0).map((r) => ({ time: r.time, value: r[field] }));
   lineChart($('cHr'), pts('hr'), { unit: 'bpm' });
   lineChart($('cHrv'), pts('hrv', 'hrv'), { unit: 'ms', color: '#a855f7' });
   lineChart($('cSpo2'), pts('spo2'), { unit: '%', color: '#22c55e' });
   lineChart($('cTemp'), pts('temp'), { unit: '°C', color: '#f59e0b' });
-  const stepDays = [...dailyMetrics(data).steps].map(([k, value]) => ({ time: new Date(`${k}T00:00`), value }));
-  lineChart($('cSteps'), stepDays.filter((d) => d.time >= from - 86400000).sort((a, b) => a.time - b.time), { unit: 'Schritte' });
 }
 
 function renderBody() {
@@ -149,7 +154,15 @@ function renderBody() {
   lineChart($('cFat'), pts('fat'), { unit: '%', color: '#f59e0b' });
 }
 
-const VIEWS = { heute: renderToday, schlaf: renderSleep, verlauf: renderTrends, koerper: renderBody, sport: renderSport, live: () => lineChart($('cLive'), live, { unit: 'bpm' }), mehr: () => {} };
+const VIEWS = { heute: renderToday, schlaf: renderSleep, verlauf: renderTrends, koerper: renderBody, sport: renderSport, live: () => lineChart($('cLive'), live, { unit: 'bpm' }), mehr: renderReach };
+
+// Was das Band bei der letzten Synchronisierung geliefert hat.
+function renderReach() {
+  const last = JSON.parse(localStorage.getItem('reach') || 'null');
+  $('reach').textContent = last
+    ? [`Stand ${date(new Date(last.time))}, ${clock(new Date(last.time))}`, ...last.reach].join('\n')
+    : 'Erscheint nach der nächsten Synchronisierung.';
+}
 
 function show(name) {
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== `view-${name}`;
@@ -188,11 +201,19 @@ async function sync() {
   const b = await connectBand();
   const battery = await b.request(P.OP.BATTERY).then((x) => P.decodeBattery(x).percent).catch(() => null);
   const failed = [];
+  const reach = [];
   for (const [key, def] of Object.entries(RECORD_TYPES)) {
     status(`Lade ${def.label} …`);
-    try { await store.put(key, await downloadHistory(b, key)); }
+    try {
+      let complete = true;
+      const records = await downloadHistory(b, key, { onEnd: (ok) => { complete = ok; } });
+      await store.put(key, records);
+      const times = records.map((r) => +r.time).sort((x, y) => x - y);
+      reach.push(`${def.label}: ${records.length ? `${records.length} Einträge, ${date(new Date(times[0]))} bis ${date(new Date(times.at(-1)))}` : 'keine'}${complete ? '' : ' (Zeit abgelaufen, unvollständig)'}`);
+    }
     catch (e) { console.error(e); failed.push(def.label); }
   }
+  localStorage.setItem('reach', JSON.stringify({ time: Date.now(), reach }));
   const drift = await b.request(P.OP.TIME).then((x) => (P.decodeTime(x).time - Date.now()) / 60000).catch(() => 0);
   await refresh();
   status([
@@ -450,7 +471,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 16 · bereit');
+else status('Version 17 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);
