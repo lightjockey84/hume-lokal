@@ -156,3 +156,6 @@ assert.equal(parseHealth('fat;2026-12-26T00:00:00+01:00;22,4 %').values[0].value
 const row = claudeExport({ health: scale.values }, { age: 40, sleepGoal: 8, stepGoal: 10000 }, tNow).split('\n').at(-1);
 assert.ok(row.includes(';85,4;22,4;66,3;'), row);
 console.log('Waage aus Apple Health bestanden.');
+
+assert.deepEqual(parseHealth('Weight;2026-12-14T00:00:00+01:00;76,8 kg').values.map((v) => [v.kind, v.value]), [['weight', 76.8]]);
+console.log('Großschreibung bestanden.');

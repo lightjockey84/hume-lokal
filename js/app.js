@@ -295,7 +295,12 @@ async function importHealth() {
   const text = $('healthText').value.trim() || (await navigator.clipboard.readText());
   const h = parseHealth(text);
   const count = h.values.length + h.sleep.length + h.cuff.length + h.workouts.length;
-  if (!count) throw new Error('Keine Apple-Health-Daten erkannt. Erst den Kurzbefehl ausführen oder den Text ins Feld einfügen.');
+  if (!count) {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    throw new Error(lines.length
+      ? `Keine Apple-Health-Daten erkannt (${lines.length} Zeilen). Erste Zeile: „${lines[0].slice(0, 80)}“`
+      : 'Die Zwischenablage ist leer. Der Kurzbefehl hat nichts gefunden: Filter prüfen.');
+  }
   // Mehrere Arten können denselben Zeitstempel haben: Zeit je Art um Millisekunden versetzen.
   const offset = { steps: 1, rhr: 2, hrv: 3, weight: 4, fat: 6, lean: 7 };
   await store.put('health', h.values.map((v) => ({ ...v, kind: v.kind === 'steps' ? 'stepsH' : v.kind, time: new Date(+v.time + offset[v.kind]) })));
@@ -472,7 +477,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 19 · bereit');
+else status('Version 20 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

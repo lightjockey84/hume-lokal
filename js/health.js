@@ -31,7 +31,8 @@ export function parseHealth(text) {
   const out = { values: [], sleep: [], cuff: [], workouts: [], skipped: 0 };
   const bp = new Map();
   for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
-    const [kind, a, b, c] = line.split(';').map((x) => x.trim());
+    const [name, a, b, c] = line.split(';').map((x) => x.trim());
+    const kind = name.toLowerCase(); // das iPhone schreibt den Zeilenanfang gern groß
     const time = new Date(a);
     if (kind === 'workout') {
       const end = new Date(b);
