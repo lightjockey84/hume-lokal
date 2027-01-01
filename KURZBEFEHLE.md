@@ -16,6 +16,8 @@ Für jede Zeile der Tabelle diesen Block bauen:
 | Ruhepuls | Tag | `rhr;Startdatum;Wert` |
 | Herzfrequenzvariabilität | Tag | `hrv;Startdatum;Wert` |
 | Gewicht | Tag | `weight;Startdatum;Wert` |
+| Körperfettanteil | Tag | `fat;Startdatum;Wert` |
+| Fettfreie Körpermasse | Tag | `lean;Startdatum;Wert` |
 | Blutdruck systolisch | – | `sys;Startdatum;Wert` |
 | Blutdruck diastolisch | – | `dia;Startdatum;Wert` |
 | Schlaf (letzte 14 Tage) | – | `sleep;Startdatum;Enddatum;Wert` |

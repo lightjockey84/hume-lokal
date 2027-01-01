@@ -33,6 +33,9 @@ export function dailyMetrics(data, now = new Date()) {
     stress: stressPerDay(data.hrv || []),
     // Waagen: beide Quellen zusammen, der Pod gewinnt am selben Tag.
     weight: new Map([perDay(health, 'weight'), new Map((data.body || []).map((b) => [dayKey(b.time), b.weight]))].flatMap((m) => [...m])),
+    // Nur aus Apple Health: die Formeln der Hume-App und dieser App weichen ab, also nicht mischen.
+    fat: perDay(health, 'fat'),
+    lean: perDay(health, 'lean'),
   };
 }
 
@@ -57,6 +60,8 @@ export const TRENDS = [
   { key: 'spo2', label: 'SpO₂ nachts', unit: '%', digits: 0 },
   { key: 'temp', label: 'Hauttemperatur nachts', unit: '°C', digits: 1 },
   { key: 'weight', label: 'Gewicht', unit: 'kg', digits: 1 },
+  { key: 'fat', label: 'Körperfett', unit: '%', digits: 1 },
+  { key: 'lean', label: 'Fettfreie Masse', unit: 'kg', digits: 1 },
 ];
 
 /** Tageswerte der letzten `days` Tage (0 = alle) samt Mittel und Mittel des Zeitraums davor. */
@@ -113,6 +118,7 @@ export function buildReport(data, profile, now = new Date()) {
   const firstBand = (data.totals || []).filter((t) => t.steps > 0).map((t) => dayKey(t.time)).sort()[0] ?? '';
   compare('Schritte pro Tag', new Map([...m.steps].filter(([k]) => k >= firstBand)), { unit: '', threshold: 1000, shift: false, up: 'Du bewegst dich mehr als zuvor.', down: 'Du bewegst dich weniger. Ein Spaziergang von 15 Minuten bringt rund 1.500 Schritte.' });
   compare('Gewicht', m.weight, { unit: ' kg', digits: 1, threshold: 0.8, up: 'Gewicht gestiegen. Einzelne Tage schwanken durch Wasser, entscheidend ist der Trend.', down: 'Gewicht gesunken.' });
+  if (m.fat.size) compare('Körperfett', m.fat, { unit: ' %', digits: 1, threshold: 1, up: 'Körperfett laut Waage gestiegen. Der Wert schwankt mit dem Wasserhaushalt, miss immer zur gleichen Zeit.', down: 'Körperfett laut Waage gesunken. Auch das schwankt mit dem Wasserhaushalt, entscheidend ist der Trend.' });
   compare('Hauttemperatur', m.temp, { unit: ' °C', digits: 1, threshold: 0.4, up: 'Nachts wärmer als üblich: möglich sind Raumtemperatur, Alkohol oder ein Infekt.', down: 'Nachts kühler als üblich.' });
 
   const last7 = split(m.bedtime, new Date(+now + DAY)).cur;
@@ -189,7 +195,7 @@ export function claudeExport(data, profile, now = new Date()) {
   const time = (d) => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const onDay = (list, key, field = 'time') => (list || []).filter((r) => dayKey(r[field]) === key);
   const workouts = confirmedWorkouts(data.workout || []);
-  const columns = ['Datum', 'Schlaf h', 'tief min', 'REM min', 'wach min', 'eingeschlafen', 'Ruhepuls', 'HRV ms', 'SpO2 Nacht %', 'Hauttemp C', 'Stress', 'Schritte', 'Gewicht kg', 'Körperfett %', 'Blutdruck Manschette', 'Sport'];
+  const columns = ['Datum', 'Schlaf h', 'tief min', 'REM min', 'wach min', 'eingeschlafen', 'Ruhepuls', 'HRV ms', 'SpO2 Nacht %', 'Hauttemp C', 'Stress', 'Schritte', 'Gewicht kg', 'Körperfett %', 'Fettfreie Masse kg', 'Blutdruck Manschette', 'Sport'];
   // Schritte vor den ersten Banddaten stammen nur vom iPhone und sind nicht vergleichbar.
   const firstBand = (data.totals || []).filter((t) => t.steps > 0).map((t) => dayKey(t.time)).sort()[0] ?? '';
   const rows = [];
@@ -202,7 +208,7 @@ export function claudeExport(data, profile, now = new Date()) {
     const values = [
       num(m.sleep.get(day), 1), num(night?.deep), num(night?.rem), num(night?.awake), night ? time(night.start) : '',
       num(m.rhr.get(day)), num(m.hrv.get(day)), spo2.length ? num(median(spo2)) : '', num(m.temp.get(day), 1),
-      stress.length ? num(mean(stress)) : '', num(day >= firstBand ? m.steps.get(day) : undefined), num(m.weight.get(day), 1), num(body?.fat, 1),
+      stress.length ? num(mean(stress)) : '', num(day >= firstBand ? m.steps.get(day) : undefined), num(m.weight.get(day), 1), num(m.fat.size ? m.fat.get(day) : body?.fat, 1), num(m.lean.get(day), 1),
       onDay(data.cuff, day).map((c) => `${c.sys}/${c.dia}`).join(', '),
       onDay(workouts, day).map((w) => {
         const s = workoutStats(w, data.hr || []);
@@ -216,7 +222,7 @@ export function claudeExport(data, profile, now = new Date()) {
     'Hier sind meine Gesundheitsdaten der letzten 30 Tage. Bitte werte sie aus: Trends, Auffälligkeiten, mögliche Zusammenhänge (als Vermutung gekennzeichnet) und höchstens zwei Tipps.',
     'Erfinde nichts und sag offen, wenn die Datenmenge für eine Aussage nicht reicht.',
     `Person: ${profile.age ?? '?'} Jahre, ${profile.sex === 'm' ? 'männlich' : 'weiblich'}, ${profile.height ?? '?'} cm. Ziele: ${f(profile.sleepGoal, 1)} h Schlaf, ${f(profile.stepGoal)} Schritte.`,
-    'Hinweise: Armband-Werte sind Schätzungen. Blutdruck steht nur drin, wenn mit der Manschette gemessen. Datum = Aufwachtag. Leeres Feld = nicht erfasst. Der heutige Tag ist noch unvollständig.',
+    'Hinweise: Armband-Werte sind Schätzungen. Blutdruck steht nur drin, wenn mit der Manschette gemessen. Körperfett und fettfreie Masse kommen von der Waage (Bioimpedanz, schwankt mit dem Wasserhaushalt). Datum = Aufwachtag. Leeres Feld = nicht erfasst. Der heutige Tag ist noch unvollständig.',
     '',
     columns.join(';'),
     ...rows,

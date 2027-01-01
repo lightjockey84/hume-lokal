@@ -84,7 +84,8 @@ function renderHealth() {
     return e ? card(label, fmt(e[1], d, unit), date(new Date(`${e[0]}T12:00`))) : '';
   };
   const html = item('Schlaf', m.sleep, 1, ' h') +
-    item('Ruhepuls', m.rhr, 0, ' bpm') + item('HRV', m.hrv, 0, ' ms');
+    item('Ruhepuls', m.rhr, 0, ' bpm') + item('HRV', m.hrv, 0, ' ms') +
+    item('Gewicht', m.weight, 1, ' kg') + item('Körperfett', m.fat, 1, ' %') + item('Fettfreie Masse', m.lean, 1, ' kg');
   $('health').innerHTML = html ? `<h2>Aus Apple Health</h2><div class="grid">${html}</div>` : '';
 }
 
@@ -296,7 +297,7 @@ async function importHealth() {
   const count = h.values.length + h.sleep.length + h.cuff.length + h.workouts.length;
   if (!count) throw new Error('Keine Apple-Health-Daten erkannt. Erst den Kurzbefehl ausführen oder den Text ins Feld einfügen.');
   // Mehrere Arten können denselben Zeitstempel haben: Zeit je Art um Millisekunden versetzen.
-  const offset = { steps: 1, rhr: 2, hrv: 3, weight: 4 };
+  const offset = { steps: 1, rhr: 2, hrv: 3, weight: 4, fat: 6, lean: 7 };
   await store.put('health', h.values.map((v) => ({ ...v, kind: v.kind === 'steps' ? 'stepsH' : v.kind, time: new Date(+v.time + offset[v.kind]) })));
   await store.put('healthSleep', h.sleep.map((v) => ({ ...v, end: +v.end })));
   await store.put('cuff', h.cuff);
@@ -471,7 +472,7 @@ if (!BleManager.supported) {
   status('Dieser Browser kann kein Bluetooth. Android/PC: Chrome oder Edge. iPhone: die Browser-App „Bluefy“.', true);
   for (const id of ['sync', 'liveBtn']) $(id).disabled = true;
 }
-else status('Version 18 · bereit');
+else status('Version 19 · bereit');
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);
 refresh().catch(fail);

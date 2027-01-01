@@ -149,3 +149,10 @@ console.log('Verlauf bestanden.');
 const exp = claudeExport(tData, { age: 40, sleepGoal: 8, stepGoal: 10000 }, tNow);
 assert.ok(!exp.includes('3.000;') && exp.includes('9.000'));
 console.log('Export ohne alte Schritte bestanden.');
+
+const scale = parseHealth('weight;2026-12-26T00:00:00+01:00;85,4 kg\nfat;2026-12-26T00:00:00+01:00;0,224\nlean;2026-12-26T00:00:00+01:00;66,3 kg');
+assert.deepEqual(scale.values.map((v) => v.value), [85.4, 22.4, 66.3]);
+assert.equal(parseHealth('fat;2026-12-26T00:00:00+01:00;22,4 %').values[0].value, 22.4);
+const row = claudeExport({ health: scale.values }, { age: 40, sleepGoal: 8, stepGoal: 10000 }, tNow).split('\n').at(-1);
+assert.ok(row.includes(';85,4;22,4;66,3;'), row);
+console.log('Waage aus Apple Health bestanden.');

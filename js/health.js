@@ -1,10 +1,10 @@
 // Liest den Text, den der Kurzbefehl aus Apple Health in die Zwischenablage legt.
-// Zeilenformat:  art;Start;Wert            (steps, rhr, hrv, sys, dia, weight)
+// Zeilenformat:  art;Start;Wert            (steps, rhr, hrv, sys, dia, weight, fat, lean)
 //                sleep;Start;Ende;Phase
 //                workout;Start;Ende;Sportart
 import { dayKey } from './scores.js';
 
-const KINDS = ['steps', 'rhr', 'hrv', 'sys', 'dia', 'weight'];
+const KINDS = ['steps', 'rhr', 'hrv', 'sys', 'dia', 'weight', 'fat', 'lean'];
 export function num(s) {
   let t = String(s).replace(/[^\d.,-]/g, '');
   if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
@@ -45,7 +45,8 @@ export function parseHealth(text) {
       else if (stage) out.sleep.push({ time, end, stage });
       continue;
     }
-    const value = num(b ?? '');
+    let value = num(b ?? '');
+    if (kind === 'fat' && value <= 1) value = Math.round(value * 1000) / 10; // Apple Health liefert Anteile teils als 0,22
     if (!KINDS.includes(kind) || Number.isNaN(+time) || !(value > 0)) { out.skipped++; continue; }
     if (kind === 'sys' || kind === 'dia') {
       const k = Math.floor(+time / 60000);
